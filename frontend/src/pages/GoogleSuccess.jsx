@@ -1,25 +1,15 @@
 import { useEffect } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
-import { useAuth } from '../context/AuthContext'
 
 export default function GoogleSuccess() {
-  const [params] = useSearchParams()
-  const { setTokenUser } = useAuth()
-  const navigate = useNavigate()
-
   useEffect(() => {
+    const params = new URLSearchParams(window.location.hash.slice(1))
     const token = params.get('token')
-    const isNew = params.get('isNew')
-    if (token) {
-      setTokenUser(token)
-      if (isNew) {
-        navigate(`/setup-username?token=${token}`, { replace: true })
-      } else {
-        navigate('/dashboard', { replace: true })
-      }
-    } else {
-      navigate('/login?error=google_failed', { replace: true })
+    if (!token) {
+      window.location.replace('/login?error=google_failed')
+      return
     }
+    localStorage.setItem('cc_token', token)
+    window.location.replace(params.get('isNew') === 'true' ? '/setup-username' : '/dashboard')
   }, [])
 
   return (

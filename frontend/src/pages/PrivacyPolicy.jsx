@@ -25,9 +25,9 @@ export default function PrivacyPolicy() {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 max-w-4xl mx-auto px-6 py-12">
+      <main data-main-content tabIndex={-1} className="flex-1 max-w-4xl mx-auto px-6 py-12">
         <h1 className="text-4xl font-extrabold text-white mb-2">Privacy Policy</h1>
-        <p className="text-sm text-slate-400 mb-8">Effective Date: October 17, 2026 • Last Updated: October 2026</p>
+        <p className="text-sm text-slate-400 mb-8">Effective Date: October 17, 2026 • Last updated <time dateTime="2026-12-07">7 December 2026</time></p>
 
         <div className="space-y-8 text-slate-300 text-sm leading-relaxed">
           <section className="bg-white/[0.02] border border-white/5 rounded-2xl p-6">
@@ -67,7 +67,7 @@ export default function PrivacyPolicy() {
 
           <section className="bg-white/[0.02] border border-white/5 rounded-2xl p-6">
             <h2 className="text-xl font-bold text-white mb-3">4. Third-Party Service Providers</h2>
-            <p className="mb-3">We partner with reputable cloud infrastructure providers to deliver our service:</p>
+            <p className="mb-3">Optional Vercel Analytics measures visits to public pages and campaign tags after you choose Allow analytics. You can change your choice in Menu under Cookie preferences. Your preference is stored in this browser.</p>
             <ul className="list-disc pl-5 space-y-2">
               <li><strong className="text-white">Google OAuth:</strong> For secure, optional single-sign-on authentication.</li>
               <li><strong className="text-white">Brevo (Sendinblue):</strong> For sending transactional verification emails and password reset OTPs.</li>
@@ -102,8 +102,7 @@ export default function PrivacyPolicy() {
                 className="text-yellow-400 hover:underline"
               >
                 github.com/codertoji-spec/CodeCollab
-              </a>{' '}
-              or contact <span className="font-mono text-slate-200">[support@codecollab.dev — placeholder pending project domain confirmation]</span>.
+              </a>.
             </p>
           </section>
         </div>

@@ -47,7 +47,8 @@ app.use(cors({
 }));
 app.use(express.json({ limit: '512kb' }));
 app.use(session({
-  secret: process.env.SESSION_SECRET || 'codecollab_session',
+  secret: process.env.SESSION_SECRET || process.env.JWT_SECRET,
+  proxy: process.env.SESSION_TRUST_PROXY === 'true',
   resave: false,
   saveUninitialized: false,
   cookie: {
@@ -75,6 +76,17 @@ app.get('/api/health', async (req, res) => {
 
 // ── Socket.io JWT auth middleware ─────────────────────────────────────────────
 // Token passed in socket.auth.token (handshake) — never trust client-sent userId.
+let revocationGeneration = 0;
+app.on('sessions-revoked', (userId, version) => {
+  revocationGeneration++;
+  for (const socket of io.sockets.sockets.values()) {
+    const user = socket.verifiedUser;
+    if (user?.id === userId && user.token_version < version) {
+      socket.emit('session-ended');
+      socket.disconnect(true);
+    }
+  }
+});
 io.use(async (socket, next) => {
   const token = socket.handshake.auth?.token;
   if (!token) return next(new Error('AUTH_MISSING'));
@@ -87,11 +99,15 @@ io.use(async (socket, next) => {
   }
 
   try {
-    const result = await pool.query(
-      'SELECT id, username, email FROM users WHERE id = $1',
-      [decoded.userId]
-    );
+    let generation, result;
+    // A reset may commit while the handshake's SELECT is in flight.
+    do {
+      generation = revocationGeneration;
+      result = await pool.query('SELECT id, username, email, token_version FROM users WHERE id = $1 AND is_verified IS TRUE', [decoded.userId]);
+    } while (generation !== revocationGeneration);
+    socket.expiresAt = decoded.exp * 1000;
     if (!result.rows[0]) return next(new Error('AUTH_USER_NOT_FOUND'));
+    if (decoded.tokenVersion !== result.rows[0].token_version) return next(new Error('AUTH_REVOKED'));
     // Attach verified user to socket — cannot be spoofed by client
     socket.verifiedUser = result.rows[0];
     next();
@@ -181,6 +197,11 @@ const clearAutoSnapshot = (roomId) => {
 io.on('connection', (socket) => {
   // verifiedUser is guaranteed by middleware — no client spoofing possible
   const { id: userId, username } = socket.verifiedUser;
+  const expiryTimer = setTimeout(() => {
+    socket.emit('session-ended');
+    socket.disconnect(true);
+  }, Math.max(0, socket.expiresAt - Date.now()));
+  socket.once('disconnect', () => clearTimeout(expiryTimer));
   console.log(`Socket connected: ${socket.id} (user: ${username})`);
 
   socket.on('join-room', async (payload) => {
@@ -208,6 +229,9 @@ io.on('connection', (socket) => {
       if (partResult.rows.length === 0) {
         return socket.emit('join-error', { message: 'Access denied: You are not a member of this room.' });
       }
+
+      await yjsManager.getOrCreateDoc(roomId);
+      if (!socket.connected) return;
 
       const actualRole = partResult.rows[0].role; // 'editor' | 'viewer'
 
@@ -249,8 +273,6 @@ io.on('connection', (socket) => {
       // Start auto-snapshot timer for this room
       scheduleAutoSnapshot(roomId);
 
-      // Initialize Yjs doc for room
-      await yjsManager.getOrCreateDoc(roomId);
       const yjsState = yjsManager.encodeState(roomId);
 
       socket.emit('room-state', {
@@ -271,27 +293,29 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('yjs-update', ({ roomId, update } = {}) => {
+  socket.on('yjs-update', ({ roomId, update } = {}, callback) => {
+    const acknowledge = typeof callback === 'function' ? callback : () => {};
     // 1. Verify socket is joined to this room
-    if (!roomId || !socket.data?.roomId || socket.data.roomId !== roomId) return;
-    if (!checkSocketRateLimit(socket.id, 'yjs-update', 100)) return;
+    if (!roomId || !socket.data?.roomId || socket.data.roomId !== roomId) return acknowledge('rejected');
+    if (!checkSocketRateLimit(socket.id, 'yjs-update', 100)) return acknowledge('retry');
 
     const meta = roomMeta[roomId];
-    if (!meta) return;
+    if (!meta) return acknowledge('rejected');
     const user = meta.users.get(socket.id);
 
     // 2. Strict authorization: user must be editor AND the verified socket user
-    if (!user || user.role !== 'editor' || user.userId !== userId) return;
-    if (!update) return;
+    if (!user || user.role !== 'editor' || user.userId !== userId) return acknowledge('rejected');
+    if (!update) return acknowledge('rejected');
 
     try {
       const updateBytes = Buffer.isBuffer(update) ? update : Buffer.from(update);
       // Prevent oversized single update payload abuse (> 500KB)
-      if (updateBytes.length > 500 * 1024) return;
+      if (updateBytes.length > 500 * 1024) return acknowledge('rejected');
 
-      yjsManager.applyUpdate(roomId, updateBytes);
+      yjsManager.applyUpdate(roomId, updateBytes, acknowledge);
       socket.to(roomId).emit('yjs-update', { update: updateBytes });
     } catch (err) {
+      acknowledge('rejected');
       console.error(`[Socket yjs-update] Error for room ${roomId}:`, err.message);
     }
   });
@@ -369,7 +393,7 @@ io.on('connection', (socket) => {
       output: typeof result.output === 'string' ? result.output.slice(0, 100_000) : '',
       error: typeof result.error === 'string' ? result.error.slice(0, 10_000) : '',
       compilerMessage: typeof result.compilerMessage === 'string' ? result.compilerMessage.slice(0, 50_000) : '',
-      exitCode: typeof result.exitCode === 'number' ? result.exitCode : 0,
+      exitCode: Number.isInteger(result.exitCode) ? result.exitCode : null,
       signal: result.signal || null,
     };
 
@@ -456,14 +480,33 @@ app.use((err, req, res, _next) => {
 });
 
 // ── Graceful shutdown ─────────────────────────────────────────────────────────
+let shuttingDown = false;
 const shutdown = async (sig) => {
+  if (shuttingDown) return;
+  shuttingDown = true;
   console.log(`\n${sig} — flushing Yjs state to DB…`);
   for (const timer of autoSnapshotTimers.values()) clearInterval(timer);
-  await yjsManager.persistAll();
-  server.close(() => process.exit(0));
+  await new Promise(resolve => io.close(resolve));
+  for (;;) {
+    try {
+      await yjsManager.persistAll();
+      break;
+    } catch (err) {
+      console.error('[Shutdown] Flush failed, retrying in 5 seconds:', err.message);
+      await new Promise(resolve => setTimeout(resolve, 5000));
+    }
+  }
+  await pool.end();
+  process.exit(0);
 };
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT',  () => shutdown('SIGINT'));
 
 const PORT = process.env.PORT || 5000;
-server.listen(PORT, () => console.log(`🚀 CodeCollab server running on port ${PORT}`));
+pool.ensureSchema().then(() => {
+  server.listen(PORT, process.env.BIND_ADDRESS, () => console.log(`🚀 CodeCollab server running on port ${PORT}`));
+}).catch(async err => {
+  console.error('[Startup] PostgreSQL schema unavailable:', err.message);
+  await pool.end();
+  process.exitCode = 1;
+});

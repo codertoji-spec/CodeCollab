@@ -1,0 +1,46 @@
+Baseline Jest
+Test Suites: 5 passed, 5 total
+Tests:       31 passed, 31 total
+
+Final Jest
+Test Suites: 5 passed, 5 total
+Tests:       34 passed, 34 total
+
+Release Chromium
+chromium 158.0.8127.108
+PASS login, room creation, invalid join, viewer sync and chat
+PASS persisted edit, blank reopen, snapshot preview and restore
+PASS execution result visible to both participants
+PASS two editors modified separate lines and converged
+PASS failed document load, original bytes preserved, cold retry
+
+Release Firefox
+firefox 159.0
+PASS multiline keyboard paste
+PASS login, room creation, invalid join, viewer sync and chat
+PASS persisted edit, blank reopen, snapshot preview and restore
+PASS execution result visible to both participants
+PASS two editors modified separate lines and converged
+PASS failed document load, original bytes preserved, cold retry
+
+Release WebKit
+webkit 27.2
+PASS login, room creation, invalid join, viewer sync and chat
+PASS persisted edit, blank reopen, snapshot preview and restore
+PASS execution result visible to both participants
+PASS two editors modified separate lines and converged
+PASS failed document load, original bytes preserved, cold retry
+
+Development Chromium, compiler disabled
+chromium 158.0.8127.108
+PASS login, room creation, invalid join, viewer sync and chat
+PASS persisted edit, blank reopen, snapshot preview and restore
+PASS execution result visible to both participants
+PASS two editors modified separate lines and converged
+PASS failed document load, original bytes preserved, cold retry
+
+SIGTERM with injected PostgreSQL write failure
+[Yjs] Persist error for 4e4f69e3-e366-4fab-8631-68f3721cec88: fixture write interrupted
+[Shutdown] Flush failed, retrying in 5 seconds: fixture write interrupted
+[Yjs] All rooms flushed.
+PASS graceful shutdown retried a failed PostgreSQL write and restored the exact stored bytes

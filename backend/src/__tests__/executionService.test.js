@@ -76,6 +76,7 @@ describe('executionService JDoodle Failover', () => {
     const result = await executionService.run({ language: 'javascript', code: 'console.log("Hello World")' });
     
     expect(result.output).toBe('Hello World');
+    expect(result.exitCode).toBeNull();
     expect(https.request).toHaveBeenCalledTimes(1);
   });
 
@@ -96,12 +97,13 @@ describe('executionService JDoodle Failover', () => {
   it('Account 1 compilation error -> account 2 is NOT used', async () => {
     mockHttpsRequest([
       // JDoodle returns 200 even for compilation errors, error is in output, API error field is absent.
-      { data: { output: 'SyntaxError: Unexpected token', statusCode: 200 } }
+      { data: { output: 'SyntaxError: Unexpected token', statusCode: 200, exitCode: 1 } }
     ]);
     
     const result = await executionService.run({ language: 'javascript', code: 'console.log(' });
     
     expect(result.output).toContain('SyntaxError');
+    expect(result.exitCode).toBe(1);
     expect(https.request).toHaveBeenCalledTimes(1);
   });
 

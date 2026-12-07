@@ -1,0 +1,72 @@
+// Run against the local release fixture. All analytics and external requests are intercepted.
+const assert = require('node:assert/strict')
+const { chromium, firefox, webkit } = require('playwright-core')
+const origin = 'http://127.0.0.1:45173'
+const engine = process.argv[2] || 'chromium'
+
+async function main() {
+  const browser = await ({ chromium, firefox, webkit })[engine].launch(
+    engine === 'chromium' && process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 720 } })
+    page.setDefaultTimeout(8000)
+    await page.route('**/*', r => {
+      const url = new URL(r.request().url())
+      if (url.pathname.includes('/insights/') || url.hostname !== '127.0.0.1') return r.abort()
+      return r.continue()
+    })
+    await page.goto(origin + '/help?utm_source=fixture&private=omit')
+    await page.getByRole('searchbox').waitFor()
+    // macOS WebKit uses the alternate Tab shortcut for links by default.
+    await page.keyboard.press(engine === 'webkit' ? 'Alt+Tab' : 'Tab')
+    assert.equal(await page.locator(':focus').innerText(), 'Skip to content')
+    await page.keyboard.press('Enter')
+    assert.equal(await page.locator(':focus').getAttribute('id'), 'site-content')
+    assert.equal(await page.evaluate(() => Boolean(window.va)), false)
+    await page.getByRole('button', { name: 'Decline' }).click()
+    await page.getByRole('button', { name: 'Menu', exact: true }).click()
+    assert.match(await page.getByRole('link', { name: 'Contact', exact: true }).getAttribute('href'), /CodeCollab\/issues$/)
+    await page.getByRole('button', { name: 'Cookie preferences' }).click()
+    await page.getByRole('button', { name: 'Allow analytics' }).click()
+    const view = await page.evaluate(() => window.vaq.find(item => item[0] === 'pageview')[1])
+    assert.equal(view.path, origin + '/help?utm_source=fixture')
+    await page.getByRole('button', { name: 'Use light mode' }).click()
+    await page.reload()
+    assert.equal(await page.locator('html').getAttribute('data-theme'), 'light')
+    const search = page.getByRole('searchbox')
+    await search.fill('invitation')
+    await page.getByText('How do invitation codes work?').click()
+    await page.getByText(/Give collaborators the editor code/).waitFor()
+    await search.fill('unmatched-word')
+    await page.getByText(/No results/).waitFor()
+    await search.fill('')
+    await page.getByRole('link', { name: 'Privacy policy', exact: true }).click()
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+    await page.getByRole('button', { name: /Back to top/ }).waitFor()
+    assert.equal(await page.locator('.site-bar').evaluate(el => el.getBoundingClientRect().top), 0)
+    assert.notEqual(await page.locator('.reading-progress').evaluate(el => el.style.transform), 'scaleX(0)')
+    await page.getByRole('button', { name: /Back to top/ }).click()
+    await page.getByRole('button', { name: 'Menu', exact: true }).click()
+    await page.getByRole('button', { name: 'Cookie preferences' }).click()
+    await page.getByRole('button', { name: 'Decline' }).press('Enter')
+    assert.equal(await page.evaluate(() => localStorage.getItem('cc_analytics')), 'deny')
+    const revoked = await page.evaluate(() => {
+      const filter = window.vaq.find(item => item[0] === 'beforeSend')[1]
+      return filter({ type: 'pageview', url: location.href })
+    })
+    assert.equal(revoked, null)
+    await page.emulateMedia({ media: 'print' })
+    assert.equal(await page.locator('.site-bar').isVisible(), false)
+    await page.emulateMedia({ media: 'screen' })
+    await page.goto(origin + '/login')
+    await page.getByLabel('Password', { exact: true }).fill('example-password')
+    await page.getByRole('button', { name: 'Show password' }).click()
+    assert.equal(await page.locator('#login-password').getAttribute('type'), 'text')
+    await page.getByRole('button', { name: 'Hide password' }).click()
+    assert.equal(await page.locator('#login-password').inputValue(), 'example-password')
+    assert.equal(await page.evaluate(() => Boolean(window.va)), false)
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    console.log(engine, browser.version(), 'PASS site navigation, consent, campaign filtering, search, FAQ, theme, progress, print and password visibility')
+  } finally { await browser.close() }
+}
+main().catch(e => { console.error(e); process.exitCode = 1 })

@@ -43,7 +43,7 @@
   <tr>
     <td width="25%" valign="top">
       <h3>⚡ Conflict-Free CRDT</h3>
-      Edits sync as binary <code>Uint8Array</code> Yjs frames over Socket.io, debounced to PostgreSQL every 5s and flushed on shutdown.
+      Edits sync as binary <code>Uint8Array</code> Yjs frames over Socket.io, checkpointed to PostgreSQL during continuous typing and flushed on shutdown.
     </td>
     <td width="25%" valign="top">
       <h3>🚀 60+ Languages</h3>
@@ -51,7 +51,7 @@
     </td>
     <td width="25%" valign="top">
       <h3>🔐 Role-Based Rooms</h3>
-      Separate 6-character <code>room_code</code> (Editor) and <code>view_code</code> (read-only Viewer) enforced server-side on every request and socket event.
+      Separate <code>room_code</code> (Editor) and <code>view_code</code> (read-only Viewer) enforced server-side on every request and socket event.
     </td>
     <td width="25%" valign="top">
       <h3>🕒 History &amp; Live Chat</h3>
@@ -135,7 +135,7 @@ flowchart LR
     FE -- "HTTP REST (Auth, Rooms, Snapshots)" --> BE
     FE <-- "WebSocket (Binary CRDT, Cursors, Chat)" --> BE
     BE <--> YJS
-    YJS -- "Debounced 5s + Shutdown Flush" --> PG
+    YJS -- "5s Checkpoint + Shutdown Flush" --> PG
     BE -- "Queries & Version History" --> PG
     BE -- "POST /v1/execute" --> JD
 ```
@@ -143,7 +143,7 @@ flowchart LR
 ### How Real-Time Sync & Security Work
 
 - **Singleton `Y.Doc` lifecycle ([`yjsManager.js`](backend/src/services/yjsManager.js)):** Maintains one active `Y.Doc` per room in memory, deduplicating concurrent DB hydrations with an in-flight promise map so simultaneous joins never overwrite each other.
-- **Persistence & shutdown safety:** Document updates debounce writes to `rooms.yjs_state` (`BYTEA`) 5 seconds after the last edit, persist immediately when a user disconnects/leaves, and flush all dirty rooms on `SIGTERM` / `SIGINT`.
+- **Persistence & shutdown safety:** The first pending edit schedules a checkpoint after five seconds. Writes to `rooms.yjs_state` run in order per room. The editor shows **Saved** after PostgreSQL confirms every pending local edit. While the tab stays open, it retains unconfirmed changes for retry after a temporary failure or reconnect. Leaving a room requests an immediate flush.
 - **Zero-trust socket middleware ([`index.js`](backend/src/index.js)):** Verifies the JWT during the Socket.io handshake (`socket.handshake.auth.token`), resolves the user from PostgreSQL, and enforces `room_participants.role` (`editor` vs `viewer`) server-side on `yjs-update`, `language-change`, and `execution-result`.
 
 ---
@@ -219,6 +219,12 @@ flowchart LR
 
 ---
 
+## Finding pages and workspace help
+
+Use **Search & help** in the sticky header to find pages or answers about invitations, recovery and saved work. **Menu** includes project contact and cookie preferences. Use **Light** or **Dark** to change the site and editor theme on this browser. Printing a room uses the complete current source.
+
+Optional public-page analytics stays off until enabled. Visitors can withdraw consent from the same menu. Site search covers page descriptions and FAQ entries. Private room contents stay outside the search index.
+
 <a id="quick-start"></a>
 
 ## Quick Start
@@ -230,10 +236,26 @@ Run PostgreSQL (auto-initialized from [`schema.sql`](backend/src/config/schema.s
 ```bash
 git clone https://github.com/codertoji-spec/CodeCollab.git
 cd CodeCollab
+# First setup only. Preserve the generated credentials across restarts.
+(umask 077; set -C; for key in POSTGRES_PASSWORD APP_DB_PASSWORD JWT_SECRET SESSION_SECRET; do
+  printf '%s=%s\n' "$key" "$(openssl rand -hex 32)"
+done > .env)
 docker compose up --build
 ```
 
-Update the placeholder credentials (`GOOGLE_CLIENT_ID`, `JDOODLE_CLIENT_ID`, etc.) in [`docker-compose.yml`](docker-compose.yml) before starting if you need OAuth or code execution.
+Google sign-in requires a verified provider email. Existing password accounts sign in with their original method. For Google sign-in behind a trusted TLS-terminating proxy, set `SESSION_TRUST_PROXY=true` only when direct access is blocked and the proxy overwrites forwarded protocol headers.
+
+Set optional Google, JDoodle and Brevo credentials in the ignored root `.env` for those integrations. Compose gives the backend a dedicated database login and binds PostgreSQL to loopback.
+
+For an **existing database volume**, retain the existing owner password in `POSTGRES_PASSWORD`, set the other three secrets, then run the following before starting the new backend. This preserves the data and applies the schema and grants as the database owner. Changing the JWT signing secret signs out existing sessions.
+
+```sh
+docker compose up -d db
+docker compose exec -T db psql -U postgres -d codecollab -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/10-schema.sql
+docker compose exec -T db psql -U postgres -d codecollab -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/20-role.sql
+docker compose exec -T db psql -U postgres -d codecollab -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/30-runtime-grants.sql
+docker compose up -d --build
+```
 
 ### Option 2: Local Node.js Development
 
@@ -260,8 +282,9 @@ npm run dev
 ```env
 PORT=5000
 DATABASE_URL=postgresql://user:password@localhost:5432/codecollab
-JWT_SECRET=your_jwt_secret
-SESSION_SECRET=your_session_secret
+# Set independent random values (generate each with openssl rand -hex 32).
+JWT_SECRET=
+SESSION_SECRET=
 CLIENT_URL=http://localhost:5173
 SERVER_URL=http://localhost:5000
 
@@ -342,7 +365,7 @@ cd backend && npm test
 <details>
 <summary><strong>How are Editor and Viewer permissions enforced?</strong></summary>
 
-Each room creates two separate 6-character codes: `room_code` (grants `editor`) and `view_code` (grants `viewer`). Roles are persisted in `room_participants` and verified server-side via [`roomAccess.js`](backend/src/middleware/roomAccess.js) on REST endpoints and via `socket.verifiedUser` + `roomMeta` on Socket.io events—client-sent role strings are never trusted.
+New rooms have a six-character editor code and a seven-character viewer code beginning with V. Existing viewer codes remain valid. The two invitations are `room_code` (grants `editor`) and `view_code` (grants `viewer`). Roles are persisted in `room_participants` and verified server-side via [`roomAccess.js`](backend/src/middleware/roomAccess.js) on REST endpoints and via `socket.verifiedUser` + `roomMeta` on Socket.io events—client-sent role strings are never trusted. The creator can use **Share Workspace → Replace invitation codes** to invalidate both current codes in one database write. Existing memberships and saved work survive replacement. Use this control on older rooms if an editor invitation may already have been disclosed.
 
 </details>
 
@@ -377,6 +400,8 @@ Cloud hosts like Render frequently block outbound SMTP ports (`25`, `465`, `587`
 | **Backend** | Render | [codecollab-gcgs.onrender.com](https://codecollab-gcgs.onrender.com/api/health) |
 | **Database** | Supabase | Managed PostgreSQL (connection pooler) |
 
+Apply `backend/src/config/schema.sql` as the schema owner when upgrading a hosted database. It removes direct table grants for the hosted `anon` and `authenticated` roles from CodeCollab's five tables. Configure the Express connection with a dedicated database login and apply `runtime-grants.sql` to grant the `codecollab_app` role its table permissions. The backend needs migration privileges only when applying missing columns to an older schema.
+
 ---
 
 ## Star History
@@ -394,3 +419,10 @@ Cloud hosts like Render frequently block outbound SMTP ports (`25`, `465`, `587`
 ## License
 
 Released under the [MIT License](LICENSE). Copyright © 2026 Ritanshu.
+
+
+### Local and pull-request verification
+
+Run `npm --prefix backend test -- --runInBand` for the backend suite. The [end-to-end runbook](verify/e2e/README.md) covers real browser sessions, recovery after a forced backend restart, and graceful shutdown during a database failure. The [pull-request workflow](.github/workflows/verify.yml) installs both lockfiles, runs Jest, builds the frontend, initializes PostgreSQL 15 and exercises the backend durability and session tests.
+
+The backend checks the PostgreSQL schema before accepting connections. A successful password reset invalidates old tokens and disconnects their active sockets on the single application instance. A room tab that receives the session-ended event keeps the editor contents visible for copying.

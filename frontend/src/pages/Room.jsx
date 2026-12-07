@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useParams, useLocation, useNavigate } from 'react-router-dom'
-import Editor from '@monaco-editor/react'
+import Editor, { loader } from '@monaco-editor/react'
+import * as monaco from 'monaco-editor'
 import axios from 'axios'
 import { io } from 'socket.io-client'
 import * as Y from 'yjs'
@@ -10,6 +11,8 @@ import VersionHistory from '../components/VersionHistory'
 import { getLangIcon } from '../utils/icons'
 import { LANGUAGES, LANGUAGE_CONFIG, DEFAULT_CODE, getMonacoLang, getLangDisplay, getLanguagesByCategory, CATEGORIES } from '../utils/languages'
 import usePageMeta from '../hooks/usePageMeta'
+
+loader.config({ monaco })
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
 const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000'
@@ -31,13 +34,13 @@ function injectCursorStyle(socketId, color, username) {
   injectedStyles.add(socketId)
   const style = document.createElement('style')
   style.id = styleId
-  style.innerHTML = `
+  style.textContent = `
     .cc-cursor-${safe} {
       border-left: 2px solid ${color} !important;
       position: relative !important;
     }
     .cc-cursor-${safe}::before {
-      content: "${username.replace(/"/g, '')}";
+      content: "${CSS.escape(username)}";
       position: absolute; top: -17px; left: -2px;
       background: ${color}; color: #fff;
       font-size: 10px; font-family: 'Space Grotesk', system-ui, sans-serif;
@@ -54,7 +57,7 @@ function injectCursorStyle(socketId, color, username) {
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
-export default function Room() {
+export default function Room({ theme }) {
   const { roomId } = useParams()
   const location = useLocation()
   const navigate = useNavigate()
@@ -88,9 +91,10 @@ export default function Room() {
   const [output, setOutput] = useState(null)
   const [running, setRunning] = useState(false)
   const [stdin, setStdin] = useState('')
-  const [chatOpen, setChatOpen] = useState(true)
+  const [chatOpen, setChatOpen] = useState(() => window.matchMedia('(min-width: 768px)').matches)
   const [copied, setCopied] = useState('')
   const [showHistory, setShowHistory] = useState(false)
+  const [saveStatus, setSaveStatus] = useState('')
   const [socketError, setSocketError] = useState(null)
   const [langDropdownOpen, setLangDropdownOpen] = useState(false)
 
@@ -210,10 +214,45 @@ export default function Room() {
     ydocRef.current = ydoc
     const ytext = ydoc.getText('monaco')
 
+    const pending = new Set()
+    const retryTimers = new Set()
+    let joined = false
+    let active = true
+    function sendEdit(edit) {
+      if (!active || !joined || !pending.has(edit) || edit.sending) return
+      edit.sending = true
+      socket.timeout(15000).emit('yjs-update', { roomId, update: edit.update }, (error, status) => {
+        if (!active || !isEditorRef.current || !pending.has(edit)) return
+        edit.sending = false
+        if (!error && status === 'saved') {
+          pending.delete(edit)
+          if (!pending.size) setSaveStatus('Saved')
+          return
+        }
+        setSaveStatus('Changes unsaved')
+        if (status === 'rejected') return
+        const timer = setTimeout(() => {
+          retryTimers.delete(timer)
+          sendEdit(edit)
+        }, 5000)
+        retryTimers.add(timer)
+      })
+    }
     ydoc.on('update', (update, origin) => {
-      if (origin === 'remote') return
-      if (!isEditorRef.current) return
-      socket.emit('yjs-update', { roomId, update })
+      if (origin === 'remote' || !isEditorRef.current) return
+      const edit = { update, sending: false }
+      pending.add(edit)
+      setSaveStatus(joined ? 'Saving…' : 'Changes unsaved')
+      sendEdit(edit)
+    })
+    socket.on('session-ended', () => {
+      isEditorRef.current = false
+      setRole('viewer')
+      setSaveStatus(pending.size ? 'Session ended. Copy your unsaved edits before leaving.' : 'Session ended. Sign in again.')
+    })
+    socket.on('disconnect', () => {
+      joined = false
+      if (active && isEditorRef.current && pending.size) setSaveStatus('Changes unsaved')
     })
 
     // ── Socket events ─────────────────────────────────────────────────────
@@ -232,10 +271,13 @@ export default function Room() {
     }
 
     socket.on('yjs-init', (state) => {
+      joined = true
+      if (isEditorRef.current) for (const edit of pending) sendEdit(edit)
       const bytes = toUint8(state)
       if (bytes.length > 0) Y.applyUpdate(ydoc, bytes, 'remote')
 
-      if (isEditorRef.current && ytext.length === 0) {
+      // A cleared document still has edit history. Only seed a brand-new document.
+      if (isEditorRef.current && Y.decodeStateVector(Y.encodeStateVector(ydoc)).size === 0) {
         ydoc.transact(() => ytext.insert(0, DEFAULT_CODE[languageRef.current] || ''), 'remote-init-skip')
       }
 
@@ -320,6 +362,8 @@ export default function Room() {
     window.addEventListener('beforeunload', handleLeave)
 
     return () => {
+      active = false
+      for (const timer of retryTimers) clearTimeout(timer)
       window.removeEventListener('beforeunload', handleLeave)
       handleLeave()
       yjsBindingRef.current?.destroy()
@@ -430,6 +474,13 @@ export default function Room() {
   }
 
   // ── Render ────────────────────────────────────────────────────────────────
+  const printSource = useRef(null)
+  useEffect(() => {
+    const prepare = () => { if (printSource.current) printSource.current.textContent = getCode() }
+    window.addEventListener('beforeprint', prepare)
+    return () => window.removeEventListener('beforeprint', prepare)
+  }, [getCode])
+
   if (socketError) {
     return (
       <div className="h-screen bg-dark-900 flex items-center justify-center">
@@ -441,9 +492,10 @@ export default function Room() {
   }
 
   return (
-    <div className="h-screen bg-dark-900 flex flex-col overflow-hidden">
+    <div className="editor-room h-screen bg-dark-900 flex flex-col overflow-hidden">
+      <pre className="print-source" ref={printSource} />
       {/* ── Top bar ─────────────────────────────────────────────────────── */}
-      <div className="flex items-center justify-between px-4 py-2.5 glass-nav flex-shrink-0 relative z-50">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 glass-nav flex-shrink-0 relative z-50">
         <div className="flex items-center gap-4">
           <button
             onClick={() => {
@@ -463,10 +515,11 @@ export default function Room() {
             <span className={`text-xs ${isEditor ? 'text-accent-green' : 'text-accent-yellow'}`}>
               {isEditor ? 'Editor' : '👁 Viewer'}
             </span>
+            {(isEditor || saveStatus.startsWith('Session ended')) && <span role="status" className="ml-2 text-xs text-slate-400">{saveStatus}</span>}
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {/* Avatar row */}
           <div className="flex -space-x-2 mr-1">
             {users.slice(0, 6).map((u, i) => {
@@ -556,14 +609,19 @@ export default function Room() {
 
           {/* Copy */}
           <button
-            onClick={() => {
-              navigator.clipboard.writeText(getCode())
-              setCopied('y')
+            aria-live="polite"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(getCode())
+                setCopied('✓ Copied')
+              } catch {
+                setCopied('Copy failed')
+              }
               setTimeout(() => setCopied(''), 1500)
             }}
             className="text-slate-500 hover:text-slate-200 text-xs transition-colors px-2 py-1.5"
           >
-            {copied ? '✓ Copied' : 'Copy'}
+            {copied || 'Copy'}
           </button>
 
           {/* Version History toggle */}
@@ -587,7 +645,7 @@ export default function Room() {
       </div>
 
       {/* ── Main area ────────────────────────────────────────────────────── */}
-      <div className="flex-1 flex overflow-hidden">
+      <div data-main-content tabIndex={-1} role="main" className="flex-1 flex overflow-hidden">
 
         {/* Editor + output */}
         <div className="flex-1 flex flex-col overflow-hidden">
@@ -596,7 +654,7 @@ export default function Room() {
               height="100%"
               language={getMonacoLang(language)}
               onMount={handleEditorMount}
-              theme="vs-dark"
+              theme={theme === 'light' ? 'vs' : 'vs-dark'}
               options={{
                 fontSize: 14,
                 fontFamily: 'JetBrains Mono, Fira Code, monospace',
@@ -643,7 +701,7 @@ export default function Room() {
                 <span className="text-xs font-medium text-slate-400 uppercase tracking-wide">Output</span>
                 <div className="flex items-center gap-3">
                   <span className={`text-xs ${output.exitCode === 0 ? 'text-accent-green' : 'text-accent-red'}`}>
-                    Exit: {output.exitCode}
+                    {output.exitCode == null ? 'Exit code unavailable' : `Exit: ${output.exitCode}`}
                   </span>
                   <button onClick={() => setOutput(null)} aria-label="Close output panel" className="text-slate-500 hover:text-slate-200 text-sm">×</button>
                 </div>

@@ -16,8 +16,11 @@ export const AuthProvider = ({ children }) => {
         headers: { Authorization: `Bearer ${token}` }
       }).then(res => {
         setUser(res.data.user)
-      }).catch(() => {
-        localStorage.removeItem('cc_token')
+      }).catch(error => {
+        // A cancelled page load or a transient outage does not revoke a session.
+        if ([401, 403].includes(error.response?.status) && localStorage.getItem('cc_token') === token) {
+          localStorage.removeItem('cc_token')
+        }
       }).finally(() => setLoading(false))
     } else {
       setLoading(false)

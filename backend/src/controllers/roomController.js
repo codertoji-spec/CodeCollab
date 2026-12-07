@@ -1,5 +1,5 @@
 const pool = require('../config/db');
-const { v4: uuidv4 } = require('uuid');
+const { randomInt } = require('node:crypto');
 const yjsManager = require('../services/yjsManager');
 
 const SNAPSHOT_LIMIT = 100; // max snapshots per room
@@ -7,36 +7,37 @@ const SNAPSHOT_LIMIT = 100; // max snapshots per room
 const generateCode = (length = 6) => {
   const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
   let code = '';
-  for (let i = 0; i < length; i++) code += chars.charAt(Math.floor(Math.random() * chars.length));
+  for (let i = 0; i < length; i++) code += chars.charAt(randomInt(chars.length));
   return code;
 };
 
 const createRoom = async (req, res) => {
   const { name, language } = req.body;
-  if (!name) return res.status(400).json({ error: 'Room name required' });
+  if (typeof name !== 'string' || !name.trim() || name.trim().length > 100) return res.status(400).json({ error: 'Room name must contain 1 to 100 characters' });
 
   try {
     let roomCode, viewCode, exists;
     do {
       roomCode = generateCode(6);
-      exists = await pool.query('SELECT id FROM rooms WHERE room_code = $1', [roomCode]);
+      exists = await pool.query('SELECT id FROM rooms WHERE room_code = $1 OR view_code = $1', [roomCode]);
     } while (exists.rows[0]);
 
     do {
-      viewCode = generateCode(6);
+      viewCode = 'V' + generateCode(6);
       exists = await pool.query('SELECT id FROM rooms WHERE view_code = $1', [viewCode]);
     } while (exists.rows[0]);
 
     const result = await pool.query(
-      'INSERT INTO rooms (name, room_code, view_code, language, created_by) VALUES ($1, $2, $3, $4, $5) RETURNING *',
-      [name, roomCode, viewCode, language || 'javascript', req.user.id]
+      `WITH room AS (
+         INSERT INTO rooms (name, room_code, view_code, language, created_by)
+         VALUES ($1,$2,$3,$4,$5) RETURNING *
+       ), membership AS (
+         INSERT INTO room_participants (room_id, user_id, role)
+         SELECT id, created_by, 'editor' FROM room
+       ) SELECT * FROM room`,
+      [name.trim(), roomCode, viewCode, language || 'javascript', req.user.id]
     );
     const room = result.rows[0];
-    await pool.query(
-      `INSERT INTO room_participants (room_id, user_id, role) VALUES ($1, $2, 'editor')
-       ON CONFLICT (room_id, user_id) DO NOTHING`,
-      [room.id, req.user.id]
-    );
     res.status(201).json({ room });
   } catch (err) {
     console.error('Create room error:', err);
@@ -44,9 +45,28 @@ const createRoom = async (req, res) => {
   }
 };
 
+const rotateInvitations = async (req, res) => {
+  const { expectedViewCode } = req.body;
+  if (typeof expectedViewCode !== 'string') return res.status(400).json({ error: 'Current viewer code required' });
+  try {
+    const result = await pool.query(
+      `UPDATE rooms SET room_code=$1, view_code=$2
+       WHERE id=$3 AND created_by=$4 AND view_code=$5 AND room_code<>$1 AND view_code<>$2
+       RETURNING room_code, view_code`,
+      ['E' + generateCode(8), 'V' + generateCode(8), req.params.roomId, req.user.id, expectedViewCode]
+    );
+    if (!result.rowCount) return res.status(409).json({ error: 'Only the creator can replace current invitations. Refresh the room and retry.' });
+    return res.json(result.rows[0]);
+  } catch (err) {
+    if (err.code === '23505') return res.status(409).json({ error: 'Code collision. Retry replacement.' });
+    console.error('Invitation replacement failed:', err.message);
+    return res.status(500).json({ error: 'Could not replace invitations' });
+  }
+};
+
 const joinRoom = async (req, res) => {
   const { code } = req.body;
-  if (!code) return res.status(400).json({ error: 'Room code required' });
+  if (typeof code !== 'string' || !code.trim()) return res.status(400).json({ error: 'Room code required' });
 
   try {
     const editResult = await pool.query('SELECT * FROM rooms WHERE room_code = $1', [code.toUpperCase()]);
@@ -59,7 +79,7 @@ const joinRoom = async (req, res) => {
       );
       return res.json({ room, role: 'editor' });
     }
-    const viewResult = await pool.query('SELECT * FROM rooms WHERE view_code = $1', [code.toUpperCase()]);
+    const viewResult = await pool.query('SELECT id, name, language, created_by, created_at FROM rooms WHERE view_code = $1', [code.toUpperCase()]);
     if (viewResult.rows[0]) {
       const room = viewResult.rows[0];
       await pool.query(
@@ -199,12 +219,9 @@ const renameRoom = async (req, res) => {
 const deleteRoom = async (req, res) => {
   const { roomId } = req.params;
   try {
-    const isCreator = await pool.query('SELECT id FROM rooms WHERE id = $1 AND created_by = $2', [roomId, req.user.id]);
-    if (isCreator.rows.length > 0) {
-      await pool.query('DELETE FROM code_snapshots WHERE room_id = $1', [roomId]);
-      await pool.query('DELETE FROM room_participants WHERE room_id = $1', [roomId]);
-      await pool.query('DELETE FROM rooms WHERE id = $1', [roomId]);
-    } else {
+    // Foreign-key cascades remove the room's dependent rows in the same transaction.
+    const removed = await pool.query('DELETE FROM rooms WHERE id = $1 AND created_by = $2', [roomId, req.user.id]);
+    if (!removed.rowCount) {
       await pool.query('DELETE FROM room_participants WHERE room_id = $1 AND user_id = $2', [roomId, req.user.id]);
     }
     res.json({ success: true });
@@ -214,4 +231,4 @@ const deleteRoom = async (req, res) => {
   }
 };
 
-module.exports = { createRoom, joinRoom, listRooms, saveSnapshot, getSnapshots, renameRoom, deleteRoom };
+module.exports = { rotateInvitations, createRoom, joinRoom, listRooms, saveSnapshot, getSnapshots, renameRoom, deleteRoom };

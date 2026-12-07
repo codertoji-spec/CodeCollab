@@ -3,6 +3,8 @@ import react from '@vitejs/plugin-react'
 
 export default defineConfig({
   plugins: [react()],
+  // Keep Monaco's worker URLs relative to their source modules during development.
+  optimizeDeps: { exclude: ['monaco-editor', 'y-monaco'] },
   server: {
     host: '0.0.0.0',
     port: 5173,

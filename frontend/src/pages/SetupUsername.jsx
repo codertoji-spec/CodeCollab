@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import DotGrid from '../components/DotGrid'
 import WarpText from '../components/WarpText'
@@ -8,7 +8,6 @@ import usePageMeta from '../hooks/usePageMeta'
 const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
 
 export default function SetupUsername() {
-  const [params] = useSearchParams()
   const navigate = useNavigate()
   const { setTokenUser } = useAuth()
   const [username, setUsername] = useState('')
@@ -39,7 +38,7 @@ export default function SetupUsername() {
 
     setIsSubmitting(true);
     try {
-      const token = params.get('token') || localStorage.getItem('cc_token');
+      const token = localStorage.getItem('cc_token');
       const res = await fetch(`${API}/auth/set-username`, {
         method: 'POST',
         headers: { 

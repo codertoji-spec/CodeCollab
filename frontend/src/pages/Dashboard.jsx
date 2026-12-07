@@ -1,3 +1,4 @@
+import RoomInvitations from '../components/RoomInvitations'
 import { useState, useEffect } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import axios from 'axios'
@@ -85,10 +86,6 @@ export default function Dashboard() {
     navigate(`/room/${room.id}`, { state: { room } })
   }
 
-  const copyToClipboard = (text) => {
-    navigator.clipboard.writeText(text)
-  }
-
   const openRenameModal = (room) => {
     setRenameModal(room)
     setRenameName(room.name)
@@ -116,7 +113,9 @@ export default function Dashboard() {
     }
   }
 
-  const handleDeleteRoom = async (roomId) => {
+  const handleDeleteRoom = async (room) => {
+    if (!window.confirm(`Delete “${room.name}” and its saved code and snapshots? This cannot be undone.`)) return
+    const roomId = room.id
     try {
       await axios.delete(`${API}/rooms/${roomId}`, authHeader())
       setRooms(rooms.filter(r => r.id !== roomId))
@@ -225,7 +224,7 @@ export default function Dashboard() {
         </nav>
 
         {/* Dashboard Content */}
-        <div className="flex-1 max-w-[1400px] mx-auto w-full px-6 py-12 pointer-events-auto flex flex-col items-start">
+        <div data-main-content tabIndex={-1} role="main" className="flex-1 max-w-[1400px] mx-auto w-full px-6 py-12 pointer-events-auto flex flex-col items-start">
           <div className="mb-12 text-left w-full">
             <h1 className="text-4xl md:text-4xl font-extrabold tracking-tight mb-2 text-white drop-shadow-md">
               Welcome back, {formatUsername(user?.username)}
@@ -394,6 +393,7 @@ export default function Dashboard() {
                         <div className="relative">
                           <button 
                             className="text-slate-500 hover:text-white transition-colors mt-1" 
+                            aria-label={`Actions for ${room.name}`}
                             onClick={e => { e.stopPropagation(); setActiveDropdown(activeDropdown === room.id ? null : room.id); }}
                           >
                             <FiMoreVertical className="w-5 h-5" />
@@ -415,7 +415,7 @@ export default function Dashboard() {
                                 Share Workspace
                               </button>
                               <button 
-                                onClick={(e) => { e.stopPropagation(); handleDeleteRoom(room.id); }}
+                                onClick={(e) => { e.stopPropagation(); handleDeleteRoom(room); }}
                                 className="w-full text-left px-4 py-2 text-sm text-red-400 hover:text-red-300 hover:bg-red-400/10 transition-colors"
                               >
                                 Delete Room
@@ -490,84 +490,12 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* Glassmorphic Share Modal */}
-      {shareModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center pointer-events-auto">
-          {/* Modal Backdrop */}
-          <div 
-            className="absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity" 
-            onClick={() => setShareModal(null)}
-          />
-          
-          {/* Modal Content */}
-          <div className="relative w-full max-w-lg bg-[#0f0f13]/90 backdrop-blur-2xl border border-white/10 rounded-3xl p-8 shadow-[0_0_50px_-12px_rgba(139,92,246,0.3)] animate-in fade-in zoom-in-95 duration-200 mx-4">
-            <div className="flex items-center justify-between mb-8">
-              <h3 className="text-2xl font-bold text-white">Share Workspace</h3>
-              <button 
-                type="button"
-                aria-label="Close share workspace dialog"
-                onClick={() => setShareModal(null)} 
-                className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-slate-300 transition-colors focus:outline-none focus:ring-2 focus:ring-purple-400"
-              >
-                ✕
-              </button>
-            </div>
-            
-            <p className="text-slate-400 text-sm mb-6">
-              Invite collaborators to <span className="text-white font-semibold">"{shareModal.name}"</span>. 
-            </p>
-
-            <div className="space-y-4">
-              {/* Edit Code Card */}
-              <div className="bg-white/5 border border-white/10 rounded-2xl p-5 relative overflow-hidden group hover:border-indigo-500/50 transition-colors">
-                <div className="absolute top-0 left-0 w-1 h-full bg-indigo-500" />
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-indigo-400">Editor Access</span>
-                  <span className="text-xs text-slate-500">Can write and execute</span>
-                </div>
-                <div className="flex items-center justify-between mt-3">
-                  <span className="font-mono text-3xl font-black tracking-[0.15em] text-white">
-                    {shareModal.room_code}
-                  </span>
-                  <button 
-                    onClick={() => copyToClipboard(shareModal.room_code)} 
-                    className="bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-bold px-4 py-2 rounded-xl transition-all shadow-lg shadow-indigo-500/20 active:scale-95"
-                  >
-                    Copy
-                  </button>
-                </div>
-              </div>
-
-              {/* View Code Card */}
-              <div className="bg-white/5 border border-white/10 rounded-2xl p-5 relative overflow-hidden group hover:border-emerald-500/50 transition-colors">
-                <div className="absolute top-0 left-0 w-1 h-full bg-emerald-500" />
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">Viewer Access</span>
-                  <span className="text-xs text-slate-500">Read-only live view</span>
-                </div>
-                <div className="flex items-center justify-between mt-3">
-                  <span className="font-mono text-3xl font-black tracking-[0.15em] text-white">
-                    {shareModal.view_code}
-                  </span>
-                  <button 
-                    onClick={() => copyToClipboard(shareModal.view_code)} 
-                    className="bg-emerald-500 hover:bg-emerald-400 text-white text-xs font-bold px-4 py-2 rounded-xl transition-all shadow-lg shadow-emerald-500/20 active:scale-95"
-                  >
-                    Copy
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <button 
-              onClick={() => { setShareModal(null); enterRoom(shareModal) }} 
-              className="w-full bg-white text-black hover:bg-slate-200 font-bold py-4 rounded-xl mt-8 transition-all shadow-xl active:scale-[0.98]"
-            >
-              Enter Workspace →
-            </button>
-          </div>
-        </div>
-      )}
+      {shareModal && <RoomInvitations key={shareModal.id} room={shareModal}
+        onClose={() => setShareModal(null)} onEnter={enterRoom}
+        onReplace={updated => {
+          setRooms(current => current.map(room => room.id === updated.id ? { ...room, room_code: updated.room_code, view_code: updated.view_code } : room))
+          setShareModal(current => current?.id === updated.id ? updated : current)
+        }} />}
 
       {/* Glassmorphic Rename Modal */}
       {renameModal && (

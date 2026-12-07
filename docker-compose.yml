@@ -4,13 +4,16 @@ services:
     container_name: codecollab-db
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD}
       POSTGRES_DB: codecollab
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./backend/src/config/schema.sql:/docker-entrypoint-initdb.d/schema.sql
+      - ./backend/src/config/schema.sql:/docker-entrypoint-initdb.d/10-schema.sql:ro
+      - ./backend/src/config/compose-role.sql:/docker-entrypoint-initdb.d/20-role.sql:ro
+      - ./backend/src/config/runtime-grants.sql:/docker-entrypoint-initdb.d/30-runtime-grants.sql:ro
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d codecollab"]
       interval: 5s
@@ -22,17 +25,20 @@ services:
     container_name: codecollab-backend
     environment:
       PORT: 5000
-      DATABASE_URL: postgresql://postgres:postgres@db:5432/codecollab
-      JWT_SECRET: codecollab_super_secret_jwt_key_change_in_production
+      PGHOST: db
+      PGDATABASE: codecollab
+      PGUSER: codecollab_app
+      PGPASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
       CLIENT_URL: http://localhost:5173
       SERVER_URL: http://localhost:5000
-      SESSION_SECRET: codecollab_session_secret_change_in_production
-      GOOGLE_CLIENT_ID: enter here
-      GOOGLE_CLIENT_SECRET: enter here
-      # Required — server throws at startup if unset. Get keys at
-      # https://www.jdoodle.com/compiler-api (free tier: 200 req/day).
-      JDOODLE_CLIENT_ID: enter here
-      JDOODLE_CLIENT_SECRET: enter here
+      SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      JDOODLE_CLIENT_ID: ${JDOODLE_CLIENT_ID:-}
+      JDOODLE_CLIENT_SECRET: ${JDOODLE_CLIENT_SECRET:-}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      EMAIL_USER: ${EMAIL_USER:-}
       EXEC_TIMEOUT_MS: "15000"
     ports:
       - "5000:5000"

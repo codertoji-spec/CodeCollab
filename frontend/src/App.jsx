@@ -1,3 +1,6 @@
+import { useLayoutEffect, useState } from 'react'
+import SiteShell from './components/SiteShell'
+import Help from './pages/Help'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import Login from './pages/Login'
@@ -31,10 +34,16 @@ const PublicRoute = ({ children }) => {
 }
 
 function App() {
+  const [theme, setTheme] = useState(() => localStorage.getItem('cc_theme') === 'light' ? 'light' : 'dark')
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = theme
+    localStorage.setItem('cc_theme', theme)
+  }, [theme])
   return (
     <AuthProvider>
       <BrowserRouter>
-        <Routes>
+        <SiteShell theme={theme} setTheme={setTheme}><Routes>
+          <Route path="/help" element={<Help />} />
           <Route path="/" element={<Landing />} />
           <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
           <Route path="/reset-password" element={<PublicRoute><ResetPassword /></PublicRoute>} />
@@ -43,9 +52,9 @@ function App() {
           <Route path="/auth/google/success" element={<GoogleSuccess />} />
           <Route path="/dashboard" element={<PrivateRoute><Dashboard /></PrivateRoute>} />
           <Route path="/my-rooms" element={<PrivateRoute><MyRooms /></PrivateRoute>} />
-          <Route path="/room/:roomId" element={<PrivateRoute><Room /></PrivateRoute>} />
+          <Route path="/room/:roomId" element={<PrivateRoute><Room theme={theme} /></PrivateRoute>} />
           <Route path="*" element={<NotFound />} />
-        </Routes>
+        </Routes></SiteShell>
       </BrowserRouter>
     </AuthProvider>
   )

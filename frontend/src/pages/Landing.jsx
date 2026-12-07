@@ -144,7 +144,7 @@ export default function Landing() {
         </nav>
 
         {/* Hero */}
-        <div className="flex-1 flex flex-col items-center justify-center text-center px-6 py-20 fade-in-up">
+        <div data-main-content tabIndex={-1} role="main" className="flex-1 flex flex-col items-center justify-center text-center px-6 py-20 fade-in-up">
           <div className="mb-8 drop-shadow-2xl pointer-events-auto" style={{ width: '100%', maxWidth: '800px', height: '160px' }}>
             <ParticleText
               text="CODECOLLAB"

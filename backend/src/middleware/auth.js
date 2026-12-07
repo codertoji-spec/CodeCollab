@@ -57,7 +57,7 @@ const authenticateToken = async (req, res, next) => {
   // 3. Cache miss → DB lookup (only SELECT needed columns, not *)
   try {
     const result = await pool.query(
-      'SELECT id, username, email, avatar_url, created_at, token_version FROM users WHERE id = $1',
+      'SELECT id, username, email, avatar_url, created_at, token_version FROM users WHERE id = $1 AND is_verified IS TRUE',
       [decoded.userId]
     );
     if (!result.rows[0]) {

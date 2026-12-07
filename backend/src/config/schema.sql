@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS users (
   username VARCHAR(50) UNIQUE NOT NULL,
   email VARCHAR(255) UNIQUE NOT NULL,
   password_hash VARCHAR(255),
+  token_version INT DEFAULT 1,
   google_id VARCHAR(255),
   avatar_url TEXT,
   is_verified BOOLEAN DEFAULT FALSE,
@@ -76,3 +77,18 @@ CREATE INDEX IF NOT EXISTS idx_snapshots_room_saved
 ALTER TABLE users ADD COLUMN IF NOT EXISTS is_verified BOOLEAN DEFAULT TRUE;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS otp VARCHAR(6);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS otp_expires_at TIMESTAMP;
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS token_version INT DEFAULT 1;
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS otp_attempts INT NOT NULL DEFAULT 0;
+
+-- CodeCollab uses its server connection for all access. Hosted API roles have
+-- no direct access to these tables, including when a host grants it by default.
+REVOKE ALL ON users, rooms, room_participants, code_snapshots, messages FROM PUBLIC;
+DO $$
+DECLARE api_role text;
+BEGIN
+  FOR api_role IN SELECT rolname FROM pg_roles WHERE rolname IN ('anon', 'authenticated') LOOP
+    EXECUTE format('REVOKE ALL ON users, rooms, room_participants, code_snapshots, messages FROM %I', api_role);
+  END LOOP;
+END $$;

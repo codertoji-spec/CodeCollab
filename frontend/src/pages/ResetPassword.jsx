@@ -1,3 +1,4 @@
+import PasswordInput from '../components/PasswordInput'
 import { useState } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import usePageMeta from '../hooks/usePageMeta';
@@ -95,10 +96,9 @@ export default function ResetPassword() {
           <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
             <div className="space-y-1">
               <label htmlFor="reset-new-password" className="text-xs font-medium text-slate-400 uppercase tracking-wider">New Password</label>
-              <input
+              <PasswordInput
                 id="reset-new-password"
                 name="newPassword"
-                type="password"
                 autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -111,10 +111,9 @@ export default function ResetPassword() {
             
             <div className="space-y-1">
               <label htmlFor="reset-confirm-password" className="text-xs font-medium text-slate-400 uppercase tracking-wider">Confirm New Password</label>
-              <input
+              <PasswordInput
                 id="reset-confirm-password"
                 name="confirmPassword"
-                type="password"
                 autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}

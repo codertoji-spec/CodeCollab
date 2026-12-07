@@ -1,3 +1,4 @@
+import PasswordInput from '../components/PasswordInput'
 import { useSearchParams, Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import DotGrid from '../components/DotGrid'
@@ -76,9 +77,9 @@ export default function Login() {
           });
           const data = await res.json();
           
-          if (res.ok && data.requireOtp) {
+          if (data.requireOtp) {
             setView('otp');
-            setStatusMessage({ type: 'success', text: data.message || 'OTP sent to your email.' });
+            setStatusMessage({ type: res.ok ? 'success' : 'error', text: data.error || data.message || 'OTP sent to your email.' });
             setResendTimer(60);
           } else if (res.ok) {
             await login(email.trim(), password);
@@ -312,10 +313,9 @@ export default function Login() {
                       </button>
                     )}
                   </div>
-                  <input 
+                  <PasswordInput
                     id="login-password"
                     name="password"
-                    type="password" 
                     autoComplete={view === 'signup' ? 'new-password' : 'current-password'}
                     required
                     value={password}

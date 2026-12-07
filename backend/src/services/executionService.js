@@ -172,7 +172,7 @@ async function executeWithAccount(account, lang, code, stdin) {
     output: result.output || '',
     error: '',
     compilerMessage: '',
-    exitCode: result.statusCode || 0,
+    exitCode: Number.isInteger(result.exitCode) ? result.exitCode : null,
     signal: null,
   };
 }

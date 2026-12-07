@@ -1,7 +1,7 @@
 /**
  * YjsManager — singleton that owns one Y.Doc per active room.
  * Loads persisted state from PostgreSQL on first access.
- * Debounces saves: writes state back to DB 5 s after last edit.
+ * Schedules a checkpoint within five seconds of the first pending edit.
  *
  * Race-condition fix: getOrCreateDoc uses a pending-promise map so that
  * concurrent calls for the same roomId await the SAME DB load instead of
@@ -14,6 +14,8 @@ class YjsManager {
   constructor() {
     /** @type {Map<string, Y.Doc>} */
     this.docs = new Map();
+    this.writes = new Map();
+    this.receipts = new Map();
     /** @type {Map<string, Promise<Y.Doc>>} — in-flight loads */
     this.pending = new Map();
     /** @type {Map<string, ReturnType<typeof setTimeout>>} */
@@ -44,10 +46,12 @@ class YjsManager {
           console.log(`[Yjs] Restored state for room ${roomId} (${stored.length} bytes)`);
         }
       } catch (err) {
-        console.error(`[Yjs] Load error for ${roomId}:`, err.message);
+        doc.destroy();
+        throw err;
+      } finally {
+        this.pending.delete(roomId);
       }
       this.docs.set(roomId, doc);
-      this.pending.delete(roomId);
       return doc;
     })();
 
@@ -60,15 +64,15 @@ class YjsManager {
    * @param {string} roomId
    * @param {Buffer|Uint8Array} updateBuffer
    */
-  applyUpdate(roomId, updateBuffer) {
+  applyUpdate(roomId, updateBuffer, acknowledge) {
     const doc = this.docs.get(roomId);
-    if (!doc) return;
-    try {
-      Y.applyUpdate(doc, new Uint8Array(updateBuffer));
-      this.scheduleSave(roomId);
-    } catch (err) {
-      console.error(`[Yjs] Apply update error for ${roomId}:`, err.message);
+    if (!doc) throw new Error('Room is not loaded');
+    Y.applyUpdate(doc, new Uint8Array(updateBuffer));
+    if (acknowledge) {
+      if (!this.receipts.has(roomId)) this.receipts.set(roomId, []);
+      this.receipts.get(roomId).push(acknowledge);
     }
+    this.scheduleSave(roomId);
   }
 
   /**
@@ -93,12 +97,13 @@ class YjsManager {
     return doc.getText('monaco').toString();
   }
 
-  /** Debounced DB write — fires 5 s after last edit. */
+  /** Keep the first deadline even while edits continue. */
   scheduleSave(roomId) {
-    if (this.saveTimers.has(roomId)) clearTimeout(this.saveTimers.get(roomId));
+    if (this.saveTimers.has(roomId)) return;
     this.saveTimers.set(
       roomId,
-      setTimeout(() => this.persistDoc(roomId), 5000)
+      // persistDoc logs failures and schedules another attempt.
+      setTimeout(() => this.persistDoc(roomId).catch(() => {}), 5000)
     );
   }
 
@@ -111,14 +116,29 @@ class YjsManager {
     const doc = this.docs.get(roomId);
     if (!doc) return;
     const state = Buffer.from(Y.encodeStateAsUpdate(doc));
+    const receipts = this.receipts.get(roomId) || [];
+    this.receipts.delete(roomId);
+    const previous = this.writes.get(roomId) || Promise.resolve();
+    const write = previous.catch(() => {}).then(() =>
+      pool.query('UPDATE rooms SET yjs_state = $1 WHERE id = $2', [state, roomId])
+    );
+    this.writes.set(roomId, write);
     try {
-      await pool.query('UPDATE rooms SET yjs_state = $1 WHERE id = $2', [state, roomId]);
+      const result = await write;
+      if (result.rowCount === 0) {
+        for (const ack of receipts) ack('rejected');
+        return;
+      }
+      for (const ack of receipts) ack('saved');
       console.log(`[Yjs] Persisted ${state.length} bytes for room ${roomId}`);
     } catch (err) {
       console.error(`[Yjs] Persist error for ${roomId}:`, err.message);
+      for (const ack of receipts) ack('retry');
       // Re-schedule save on transient database error so edits are not permanently lost
       this.scheduleSave(roomId);
       throw err;
+    } finally {
+      if (this.writes.get(roomId) === write) this.writes.delete(roomId);
     }
   }
 
@@ -126,7 +146,9 @@ class YjsManager {
   async persistAll() {
     const promises = [];
     for (const [roomId] of this.docs) promises.push(this.persistDoc(roomId));
-    await Promise.allSettled(promises);
+    const results = await Promise.allSettled(promises);
+    const failed = results.find(result => result.status === 'rejected');
+    if (failed) throw failed.reason;
     console.log('[Yjs] All rooms flushed.');
   }
 }

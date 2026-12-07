@@ -3,10 +3,8 @@ node_modules/
 
 # Env files — never commit real secrets
 .env
-.env.local
-.env.*.local
-backend/.env
-frontend/.env
+.env.*
+!.env.example
 
 # Build output
 frontend/dist/
