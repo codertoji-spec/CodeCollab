@@ -1,0 +1,39 @@
+name: Verify CodeCollab
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_PASSWORD: local-fixture
+        ports:
+          - 45432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+      - run: npm ci --prefix backend
+      - run: npm ci --prefix frontend
+      - run: npm --prefix backend test -- --runInBand
+      - run: npm --prefix frontend run build
+      - run: psql -v ON_ERROR_STOP=1 -f backend/src/config/schema.sql
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 45432
+          PGUSER: postgres
+          PGPASSWORD: local-fixture
+          PGDATABASE: postgres
+      - run: node verify/e2e/durability.cjs
