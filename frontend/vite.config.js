@@ -1,8 +1,9 @@
 import { defineConfig } from 'vite'
+import serverPages from './server/pages.mjs'
 import react from '@vitejs/plugin-react'
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), serverPages()],
   // Keep Monaco's worker URLs relative to their source modules during development.
   optimizeDeps: { exclude: ['monaco-editor', 'y-monaco'] },
   server: {

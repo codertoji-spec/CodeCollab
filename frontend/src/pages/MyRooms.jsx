@@ -56,7 +56,7 @@ export default function MyRooms() {
   }
 
   const enterRoom = (room) => {
-    navigate(`/room/${room.id}`, { state: { room } })
+    navigate(`/room/${room.id}`)
   }
 
   const openRenameModal = (room) => {
@@ -293,7 +293,6 @@ export default function MyRooms() {
       {shareModal && <RoomInvitations key={shareModal.id} room={shareModal}
         onClose={() => setShareModal(null)} onEnter={enterRoom}
         onReplace={updated => {
-          setRooms(current => current.map(room => room.id === updated.id ? { ...room, room_code: updated.room_code, view_code: updated.view_code } : room))
           setShareModal(current => current?.id === updated.id ? updated : current)
         }} />}
 

@@ -46,15 +46,34 @@ async function main() {
     const created = await api('rooms/create', token, 'POST', { name: 'Permission fixture' })
     assert.equal(created.status, 201)
     const { room } = await created.json()
+    const { rooms } = await (await api('rooms/list', token)).json()
+    const summary = rooms.find(item => item.id === room.id)
+    assert.ok(summary)
+    for (const field of ['room_code', 'view_code', 'yjs_state']) assert.ok(!(field in summary))
+    const invitations = 'rooms/' + room.id + '/invitations'
+    assert.deepEqual(await (await api(invitations, token)).json(), {
+      room_code: room.room_code, view_code: room.view_code,
+    })
     const other = await api('auth/login', '', 'POST', { email: 'reader@example.test', password: 'Local-fixture-123' })
     const { token: otherToken } = await other.json()
     const snapshots = 'rooms/' + room.id + '/snapshots'
     assert.equal((await api(snapshots, otherToken)).status, 403)
     assert.equal((await api('rooms/join', otherToken, 'POST', { code: room.view_code })).status, 200)
     assert.equal((await api(snapshots, otherToken)).status, 200)
+    assert.equal((await api(invitations, otherToken)).status, 404)
+    const source = 'console.log(42)'
+    const saved = await api('rooms/snapshot', token, 'POST', { roomId: room.id, code: source })
+    assert.equal(saved.status, 200)
+    const { snapshot } = await saved.json()
+    const index = await (await api(snapshots + '?view=summary', otherToken)).json()
+    assert.ok(index.snapshots.some(item => item.id === snapshot.id))
+    assert.ok(index.snapshots.every(item => !Object.hasOwn(item, 'code')))
+    assert.deepEqual(await (await api(snapshots + '/' + snapshot.id, otherToken)).json(), { code: source })
+
     assert.equal((await api('rooms/snapshot', otherToken, 'POST', { roomId: room.id, code: 'fixture' })).status, 403)
     assert.equal((await api('rooms/' + room.id, otherToken, 'DELETE')).status, 200)
     assert.equal((await api(snapshots, otherToken)).status, 403)
+    assert.equal((await api(snapshots + '/' + snapshot.id, otherToken)).status, 403)
     assert.equal((await api(snapshots, token)).status, 200)
     assert.equal((await api('rooms/' + room.id, token, 'DELETE')).status, 200)
     assert.equal((await db.query('SELECT id FROM rooms WHERE id=$1', [room.id])).rowCount, 0)

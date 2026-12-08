@@ -171,10 +171,12 @@ flowchart LR
 | **Auth** | `POST /api/auth/set-username` · `GET /api/auth/me` | JWT | Complete OAuth onboarding and fetch current user |
 | **Auth** | `POST /api/auth/forgot-password` · `POST /api/auth/reset-password` | Public | Request/complete single-use JWT password reset |
 | **Rooms** | `POST /api/rooms/create` · `POST /api/rooms/join` | JWT | Create room or join as `editor`/`viewer` via code |
-| **Rooms** | `GET /api/rooms/list` | JWT | List workspaces created by the user |
+| **Rooms** | `GET /api/rooms/list` | JWT | List owned workspace summaries |
+| **Invitations** | `GET /api/rooms/:roomId/invitations` | JWT + Creator | Load the current codes when opening Share Workspace |
 | **Rooms** | `PATCH /api/rooms/:roomId` · `DELETE /api/rooms/:roomId` | JWT | Rename or delete a workspace |
 | **Snapshots** | `POST /api/rooms/snapshot` | JWT + Editor | Save a labeled snapshot (max 100 per room) |
-| **Snapshots** | `GET /api/rooms/:roomId/snapshots` | JWT + Participant | Retrieve room snapshot history |
+| **Snapshots** | `GET /api/rooms/:roomId/snapshots?view=summary` | JWT + Participant | List snapshot metadata. Omitting the summary option preserves full history for older clients. |
+| **Snapshot** | `GET /api/rooms/:roomId/snapshots/:snapshotId` | JWT + Participant | Load one snapshot for preview or restore |
 | **Execution** | `POST /api/execute/run` | JWT | Execute code with optional `stdin` via JDoodle pool |
 
 </details>
@@ -227,6 +229,14 @@ flowchart LR
 </details>
 
 ---
+
+## Server-side page and workspace loading
+
+Vite development and preview servers render the first HTML response using the same React routes as the Vercel page function. Public routes include page content. Workspace routes initially show a loading screen. The browser restores its session and the backend checks access before sending room data. The editor gets its room name, language and role from the authenticated socket, including when a user opens a room URL directly.
+
+The dashboard requests room summaries. The share dialog requests invitation codes when opened. History requests names and timestamps first, then requests the source of the selected snapshot. Monaco, Yjs and the live connection run in the browser. Participants can inspect data delivered to their browser.
+
+Run `npm --prefix frontend run build` to produce public assets in `frontend/dist` and the server renderer in `frontend/.server`. Vercel uses `frontend` as the project root. Use `npm --prefix frontend run preview` to test server rendering locally. A static-file-only deployment supports the client application and requires a server runtime for request-time rendering.
 
 ## Finding pages and workspace help
 

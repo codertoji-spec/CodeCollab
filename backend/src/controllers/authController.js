@@ -15,6 +15,10 @@ const resetSecret = (passwordHash) => {
   return process.env.JWT_SECRET + passwordHash;
 };
 
+function publicProfile({ id, username, email, avatar_url, created_at, is_verified }) {
+  return { id, username, email, avatar_url, created_at, is_verified };
+}
+
 const register = async (req, res) => {
   const { username, email, password } = req.body;
   if (!username || !email || !password) {
@@ -92,8 +96,7 @@ const login = async (req, res) => {
     }
 
     const token = generateToken(user.id, user.token_version || 1);
-    const { password_hash, token_version, otp, otp_attempts, otp_expires_at, ...safeUser } = user;
-    res.json({ token, user: safeUser });
+    res.json({ token, user: publicProfile(user) });
   } catch (err) {
     console.error('Login error:', err);
     res.status(500).json({ error: 'Server error' });
@@ -193,8 +196,7 @@ const resendOtp = async (req, res) => {
 };
 
 const getMe = async (req, res) => {
-  const { password_hash, ...safeUser } = req.user;
-  res.json({ user: safeUser });
+  res.json({ user: publicProfile(req.user) });
 };
 
 const googleCallback = (req, res) => {

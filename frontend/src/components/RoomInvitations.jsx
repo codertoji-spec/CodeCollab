@@ -14,14 +14,27 @@ export default function RoomInvitations({ room, onClose, onEnter, onReplace }) {
     return () => element.close()
   }, [])
 
+  const [codes, setCodes] = useState(null)
+  const [attempt, setAttempt] = useState(0)
+  const [loadError, setLoadError] = useState(false)
+  useEffect(() => {
+    const abort = new AbortController()
+    setLoadError(false)
+    axios.get(`${API}/rooms/${room.id}/invitations`, {
+      signal: abort.signal, headers: { Authorization: `Bearer ${localStorage.getItem('cc_token')}` },
+    }).then(({ data }) => setCodes(data)).catch(() => { if (!abort.signal.aborted) setLoadError(true) })
+    return () => abort.abort()
+  }, [room.id, attempt])
+
   async function replace() {
     if (!window.confirm('Replace both invitation codes? The old codes will stop working. Existing members keep their access.')) return
     setBusy(true)
     setMessage('')
     try {
       const { data } = await axios.post(`${API}/rooms/${room.id}/invitations`,
-        { expectedViewCode: room.view_code },
+        { expectedViewCode: codes.view_code },
         { headers: { Authorization: `Bearer ${localStorage.getItem('cc_token')}` } })
+      setCodes(data)
       onReplace({ ...room, ...data })
       setMessage('Both invitation codes were replaced.')
     } catch (err) {
@@ -50,9 +63,10 @@ export default function RoomInvitations({ room, onClose, onEnter, onReplace }) {
           <button onClick={onClose} aria-label="Close share workspace dialog" className="p-2">✕</button>
         </div>
         <p className="my-5 text-sm text-slate-300">Invite collaborators to {room.name}.</p>
-        {[
-          ['Editor', room.room_code, 'Can write and execute'],
-          ['Viewer', room.view_code, 'Read-only live view'],
+        {!codes && (loadError ? <button onClick={() => setAttempt(n => n + 1)}>Could not load codes. Retry</button> : <p role="status">Loading invitations…</p>)}
+        {codes && [
+          ['Editor', codes.room_code, 'Can write and execute'],
+          ['Viewer', codes.view_code, 'Read-only live view'],
         ].map(([label, code, hint]) => (
           <div key={label} className="mb-3 rounded-2xl border border-white/10 bg-white/5 p-4">
             <p className="text-sm">{label} access <span className="ml-2 text-xs text-slate-400">{hint}</span></p>
@@ -63,7 +77,7 @@ export default function RoomInvitations({ room, onClose, onEnter, onReplace }) {
             </div>
           </div>
         ))}
-        <button onClick={replace} disabled={busy} className="py-2 text-sm underline disabled:opacity-50">
+        <button onClick={replace} disabled={busy || !codes} className="py-2 text-sm underline disabled:opacity-50">
           {busy ? 'Replacing…' : 'Replace invitation codes'}
         </button>
         <p role="status" className="text-sm text-slate-300">{message}</p>

@@ -1,3 +1,6 @@
+// The disposable server derives its storage key from this fixture secret.
+process.env.PQ_MASTER_KEY = 'local-fixture'
+const storageCrypto = require('../../backend/src/services/pqCrypto')
 const assert = require('node:assert/strict')
 const pw = require('playwright-core')
 const { Client } = require('../../backend/node_modules/pg')
@@ -63,7 +66,7 @@ async function main() {
     const { room } = await (await created).json()
     const oldEditorCode = room.room_code
     const oldViewerCode = room.view_code
-    const rotated = page.waitForResponse(r => r.url().endsWith('/invitations'))
+    const rotated = page.waitForResponse(r => r.url().endsWith('/invitations') && r.request().method() === 'POST')
     page.once('dialog', dialog => dialog.accept())
     await page.getByRole('button', { name: 'Replace invitation codes' }).click()
     const codes = await (await rotated).json()
@@ -85,7 +88,7 @@ async function main() {
         const { rows } = await db.query('SELECT yjs_state FROM rooms WHERE id=$1', [room.id])
         if (rows[0].yjs_state) {
           const doc = new Y.Doc()
-          Y.applyUpdate(doc, rows[0].yjs_state)
+          Y.applyUpdate(doc, storageCrypto.decryptAtRest(rows[0].yjs_state))
           const text = doc.getText('monaco').toString()
           doc.destroy()
           if (text === expected) return
@@ -195,7 +198,7 @@ async function main() {
     await page.getByLabel('Snapshot label (optional)').press('Enter')
     await page.getByText('Reopened buffer', { exact: true }).waitFor()
     const reopened = await db.query('SELECT code FROM code_snapshots WHERE room_id=$1 AND label=$2', [room.id, 'Reopened buffer'])
-    assert.equal(reopened.rows[0].code, '')
+    assert.equal(storageCrypto.decryptTextAtRest(reopened.rows[0].code), '')
     await page.getByRole('button', { name: /Restore/ }).click()
     await persisted(fixture)
     await viewer.waitForFunction(() => document.querySelector('.view-lines')?.textContent.replace(/\s/g, '').includes('price*6'))
@@ -251,7 +254,8 @@ async function main() {
     await db.query('UPDATE rooms SET yjs_state=$1 WHERE id=$2', [stored, coldId])
     await page.reload()
     await page.waitForFunction(() => document.querySelector('.view-lines')?.textContent.replace(/\s/g, '').includes('price*6'))
-    console.log('PASS failed document load, original bytes preserved, cold retry')
+    await page.getByRole('heading', { name: 'Recovered inventory', exact: true }).waitFor()
+    console.log('PASS direct URL loaded server room name, preserved original bytes and recovered after retry')
 
   } finally {
     await browser.close()

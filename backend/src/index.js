@@ -299,7 +299,7 @@ io.on('connection', (socket) => {
         return socket.emit('join-error', { message: 'Invalid payload format.' });
       }
 
-      const { roomId, language } = payload;
+      const { roomId } = payload;
       if (!roomId || typeof roomId !== 'string' || roomId.trim().length === 0) {
         return socket.emit('join-error', { message: 'Valid room ID required.' });
       }
@@ -349,7 +349,7 @@ io.on('connection', (socket) => {
       // 4. Join room ONLY after verification passes
       socket.join(roomId);
 
-      const roomLang = roomCheck.rows[0].language || language || 'javascript';
+      const roomLang = roomCheck.rows[0].language || 'javascript';
       const meta = getOrCreateMeta(roomId, roomLang);
 
       meta.users.set(socket.id, { userId, username, role: actualRole, socketId: socket.id });
@@ -361,6 +361,7 @@ io.on('connection', (socket) => {
       const yjsState = yjsManager.encodeState(roomId);
 
       socket.emit('room-state', {
+        name: roomCheck.rows[0].name,
         language: meta.language,
         role: actualRole,
         users: Array.from(meta.users.values()),

@@ -73,8 +73,8 @@ export default function Dashboard() {
     setLoading(true)
     try {
       const res = await axios.post(`${API}/rooms/join`, { code: joinCode }, authHeader())
-      const { room, role } = res.data
-      navigate(`/room/${room.id}`, { state: { room, role } })
+      const { room } = res.data
+      navigate(`/room/${room.id}`)
     } catch (err) {
       setError(err.response?.data?.error || 'Room not found')
     } finally {
@@ -83,7 +83,7 @@ export default function Dashboard() {
   }
 
   const enterRoom = (room) => {
-    navigate(`/room/${room.id}`, { state: { room } })
+    navigate(`/room/${room.id}`)
   }
 
   const openRenameModal = (room) => {
@@ -493,7 +493,6 @@ export default function Dashboard() {
       {shareModal && <RoomInvitations key={shareModal.id} room={shareModal}
         onClose={() => setShareModal(null)} onEnter={enterRoom}
         onReplace={updated => {
-          setRooms(current => current.map(room => room.id === updated.id ? { ...room, room_code: updated.room_code, view_code: updated.view_code } : room))
           setShareModal(current => current?.id === updated.id ? updated : current)
         }} />}
 

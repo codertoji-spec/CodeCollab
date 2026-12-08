@@ -63,7 +63,7 @@ describe('Room rename controller (renameRoom)', () => {
 
     expect(mockQuery).toHaveBeenNthCalledWith(
       2,
-      'UPDATE rooms SET name = $1 WHERE id = $2 RETURNING *',
+      'UPDATE rooms SET name = $1 WHERE id = $2 RETURNING id, name, language, created_by, created_at',
       ['Renamed Workspace', 'room-123']
     );
     expect(res.json).toHaveBeenCalledWith({

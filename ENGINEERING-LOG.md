@@ -307,3 +307,58 @@ GET https://code-collab-woad.vercel.app/reset-password -> HTTP 200, cache-contro
 GET https://code-collab-woad.vercel.app/dashboard -> HTTP 200, cache-control: no-store, x-robots-tag: noindex, nofollow, noarchive, nosnippet
 GET https://code-collab-woad.vercel.app/.env -> HTTP 200, x-robots-tag: noindex, nofollow, noarchive, nosnippet
 ```
+
+## Server-side page and workspace loading, 2026-12-08
+
+Model reported to this session as Codex, GPT-6 family. Times are UTC. Work and verification were local.
+
+- 14:04–14:07 — Inspected the React entry point, authenticated HTTP routes, Socket.IO room join, profile serialization, Vite and Vercel setup. Added request-time React page rendering with a shared route tree. Private routes receive a loading screen until the browser restores its session. The server renderer reads only the request pathname. Credential forms wait for client event handlers. The public build and private renderer have separate output directories.
+- 14:05–14:08 — Removed document bytes from room metadata responses and invitation codes from room lists and editor joins. Added owner-only invitation lookup and server-derived room names, roles and language. Switched the history UI to a metadata query followed by a room-scoped snapshot detail request. Kept the existing authenticated full-history response for older clients. Limited account responses to public profile fields.
+- 14:07–14:11 — Ran development and release HTTP checks for ten routes, exercised the production page handler locally, and tested membership, invitation and snapshot access with disposable PostgreSQL data. Updated browser and shutdown fixtures to compare decrypted Yjs bytes. Matched the password reset fixture to the app's HS512 signing algorithm. Re-ran the backend suite and release build. The initial room-rotation assertion picked up the new invitation GET instead of the rotation POST. Restricted that test's response wait to POST and repeated the browser journeys.
+- 14:12 — Completed the final Chrome, Firefox and WebKit release runs. Verified the local Vercel handler, all ten HTML routes, account and snapshot access, the ordinary production build, encrypted-document restart recovery and graceful shutdown with a rejected write. Stopped the local servers. Hosted Vercel routing and live external services were untested. No deployment or push.
+
+```text
+Test Suites: 9 passed, 9 total
+Tests:       70 passed, 70 total
+PASS configured server secret values absent from 103 release files
+chromium 158.0.8127.108 PASS site navigation, consent, campaign filtering, search, FAQ, theme, progress, print and password visibility
+chromium 158.0.8127.108
+PASS callback landed on clean setup and dashboard URLs
+PASS save indicator waited for PostgreSQL commit
+PASS creator replaced both invitations, stale and viewer replacements refused
+PASS login, room creation, invalid join, viewer sync and chat
+PASS cancelled deletion, complete printable source and clipboard failure feedback
+PASS persisted edit, blank reopen, snapshot preview and restore
+PASS execution result visible to both participants
+PASS two editors modified separate lines and converged
+PASS direct URL loaded server room name, preserved original bytes and recovered after retry
+firefox 159.0 PASS site navigation, consent, campaign filtering, search, FAQ, theme, progress, print and password visibility
+firefox 159.0
+PASS callback landed on clean setup and dashboard URLs
+PASS multiline keyboard paste
+PASS save indicator waited for PostgreSQL commit
+PASS creator replaced both invitations, stale and viewer replacements refused
+PASS login, room creation, invalid join, viewer sync and chat
+PASS cancelled deletion, complete printable source and clipboard failure feedback
+PASS persisted edit, blank reopen, snapshot preview and restore
+PASS execution result visible to both participants
+PASS two editors modified separate lines and converged
+PASS direct URL loaded server room name, preserved original bytes and recovered after retry
+webkit 27.2 PASS site navigation, consent, campaign filtering, search, FAQ, theme, progress, print and password visibility
+webkit 27.2
+PASS callback landed on clean setup and dashboard URLs
+PASS save indicator waited for PostgreSQL commit
+PASS creator replaced both invitations, stale and viewer replacements refused
+PASS login, room creation, invalid join, viewer sync and chat
+PASS cancelled deletion, complete printable source and clipboard failure feedback
+PASS persisted edit, blank reopen, snapshot preview and restore
+PASS execution result visible to both participants
+PASS two editors modified separate lines and converged
+PASS direct URL loaded server room name, preserved original bytes and recovered after retry
+PASS rejected membership rolls back room creation and retry succeeds
+PASS acknowledged source survived SIGKILL and a cold backend restart
+PASS one concurrent password reset succeeded and disconnected the active socket
+PASS revoked session refused at HTTP and socket handshake
+PASS graceful shutdown retried a failed PostgreSQL write and restored the exact document bytes
+```
+2026-12-08 14:15 UTC — Codex (GPT-6 family) checked main against origin/main and prepared the verified server-side loading changes for the requested push.

@@ -104,3 +104,14 @@ done
 ```
 
 The site checks use a 390 × 720 viewport. They verify keyboard skip navigation, theme persistence, mobile navigation, help search and FAQ results, password visibility, sticky navigation, reading progress, back to top and print media. The consent check inspects the local analytics queue, checks that only permitted campaign parameters survive, and blocks external requests. The editor journey also checks cancelling room deletion, printable source and clipboard failure feedback.
+
+## Server-rendered pages and private data loading
+
+Start the release fixture above, then run these checks from the repository root.
+
+```sh
+node verify/e2e/server-pages.cjs
+node verify/e2e/account-boundaries.cjs
+```
+
+The first command reads HTML without executing browser JavaScript. It checks ten routes, cache headers, credential form initialization and reset-token exclusion. The second checks the fields in room summaries, owner-only invitation retrieval, snapshot summaries, selected snapshot contents and access after leaving a room. The existing browser journeys verify direct room links and compare decoded PostgreSQL document state against known source using the fixture key.

@@ -19,7 +19,7 @@ function publicEvent(event) {
 export default function SiteShell({ children, theme, setTheme }) {
   const { pathname, search } = useLocation()
   const { user } = useAuth()
-  const [choice, setChoice] = useState(() => localStorage.getItem('cc_analytics'))
+  const [choice, setChoice] = useState(() => typeof window === 'undefined' ? null : localStorage.getItem('cc_analytics'))
   const [preferences, setPreferences] = useState(false)
   const [menu, setMenu] = useState(false)
   const [progress, setProgress] = useState(0)

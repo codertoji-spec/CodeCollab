@@ -78,7 +78,7 @@ async function main() {
     const stored = await db.query('SELECT password_hash FROM users WHERE id=$1', [user.id])
     // Stand in for the email delivery step using the disposable account and test server secret.
     const resetToken = require('../../backend/node_modules/jsonwebtoken').sign(
-      { userId: user.id }, 'restart-fixture' + stored.rows[0].password_hash, { expiresIn: '1m' })
+      { userId: user.id }, 'restart-fixture' + stored.rows[0].password_hash, { algorithm: 'HS512', expiresIn: '1m' })
     const reset = () => post('/api/auth/reset-password', { token: resetToken, newPassword: 'fixture-updated' })
     const disconnected = next(socket, 'disconnect')
     const [responses, [reason]] = await Promise.all([Promise.all([reset(), reset()]), disconnected])

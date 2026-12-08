@@ -85,8 +85,10 @@ async function checkShutdown(pg, backend) {
     backend.kill('SIGTERM')
     assert.equal((await exited)[0], 0)
     const saved = await db.query('SELECT yjs_state FROM rooms WHERE id=$1', [id])
-    assert.deepEqual(saved.rows[0].yjs_state, original)
-    console.log('PASS graceful shutdown retried a failed PostgreSQL write and restored the exact stored bytes')
+    process.env.PQ_MASTER_KEY = 'local-fixture'
+    const { decryptAtRest } = require('../../backend/src/services/pqCrypto')
+    assert.deepEqual(decryptAtRest(saved.rows[0].yjs_state), decryptAtRest(original))
+    console.log('PASS graceful shutdown retried a failed PostgreSQL write and restored the exact document bytes')
   } finally {
     await db.end()
   }

@@ -31,7 +31,7 @@ const createRoom = async (req, res) => {
     const result = await pool.query(
       `WITH room AS (
          INSERT INTO rooms (name, room_code, view_code, language, created_by)
-         VALUES ($1,$2,$3,$4,$5) RETURNING *
+         VALUES ($1,$2,$3,$4,$5) RETURNING id, name, room_code, view_code, language, created_by, created_at
        ), membership AS (
          INSERT INTO room_participants (room_id, user_id, role)
          SELECT id, created_by, 'editor' FROM room
@@ -43,6 +43,20 @@ const createRoom = async (req, res) => {
   } catch (err) {
     console.error('Create room error:', err);
     res.status(500).json({ error: 'Server error' });
+  }
+};
+
+const getInvitations = async (req, res) => {
+  try {
+    const result = await pool.query(
+      'SELECT room_code, view_code FROM rooms WHERE id=$1 AND created_by=$2',
+      [req.params.roomId, req.user.id]
+    );
+    if (!result.rowCount) return res.status(404).json({ error: 'Invitations unavailable' });
+    res.json(result.rows[0]);
+  } catch (err) {
+    console.error('Invitation lookup failed:', err.message);
+    res.status(500).json({ error: 'Could not load invitations' });
   }
 };
 
@@ -70,7 +84,7 @@ const joinRoom = async (req, res) => {
   if (typeof code !== 'string' || !code.trim()) return res.status(400).json({ error: 'Room code required' });
 
   try {
-    const editResult = await pool.query('SELECT * FROM rooms WHERE room_code = $1', [code.toUpperCase()]);
+    const editResult = await pool.query('SELECT id, name, language, created_by, created_at FROM rooms WHERE room_code = $1', [code.toUpperCase()]);
     if (editResult.rows[0]) {
       const room = editResult.rows[0];
       await pool.query(
@@ -100,7 +114,7 @@ const joinRoom = async (req, res) => {
 const listRooms = async (req, res) => {
   try {
     const result = await pool.query(
-      `SELECT r.*, u.username as creator_name 
+      `SELECT r.id, r.name, r.language, r.created_by, r.created_at, u.username as creator_name
        FROM rooms r LEFT JOIN users u ON r.created_by = u.id
        WHERE r.created_by = $1 ORDER BY r.created_at DESC LIMIT 20`,
       [req.user.id]
@@ -171,8 +185,11 @@ const getSnapshots = async (req, res) => {
   if (!roomId) return res.status(400).json({ error: 'roomId required' });
 
   try {
+    // Older tabs consume complete snapshots. The current history panel requests
+    // metadata and loads a single authorized snapshot when the reader opens it.
+    const summaries = req.query.view === 'summary';
     const result = await pool.query(
-      `SELECT cs.id, cs.code, cs.label, cs.saved_at, u.username AS saved_by
+      `SELECT cs.id, ${summaries ? '' : 'cs.code,'} cs.label, cs.saved_at, u.username AS saved_by
        FROM code_snapshots cs
        LEFT JOIN users u ON cs.saved_by = u.id
        WHERE cs.room_id = $1
@@ -180,15 +197,27 @@ const getSnapshots = async (req, res) => {
        LIMIT $2`,
       [roomId, SNAPSHOT_LIMIT]
     );
-    res.json({
-      snapshots: result.rows.map(row => ({
-        ...row,
-        code: pqCrypto.decryptTextAtRest(row.code),
-      })),
-    });
+    const snapshots = summaries ? result.rows : result.rows.map(row => ({
+      ...row, code: pqCrypto.decryptTextAtRest(row.code),
+    }));
+    res.json({ snapshots });
   } catch (err) {
     console.error('Get snapshots error:', err);
     res.status(500).json({ error: 'Server error' });
+  }
+};
+
+const getSnapshot = async (req, res) => {
+  try {
+    const result = await pool.query(
+      'SELECT code FROM code_snapshots WHERE id=$1 AND room_id=$2',
+      [req.params.snapshotId, req.params.roomId]
+    );
+    if (!result.rowCount) return res.status(404).json({ error: 'Snapshot unavailable' });
+    res.json({ code: pqCrypto.decryptTextAtRest(result.rows[0].code) });
+  } catch (err) {
+    console.error('Snapshot lookup failed:', err.message);
+    res.status(500).json({ error: 'Could not load snapshot' });
   }
 };
 
@@ -212,7 +241,7 @@ const renameRoom = async (req, res) => {
     }
 
     const result = await pool.query(
-      'UPDATE rooms SET name = $1 WHERE id = $2 RETURNING *',
+      'UPDATE rooms SET name = $1 WHERE id = $2 RETURNING id, name, language, created_by, created_at',
       [trimmedName, roomId]
     );
 
@@ -238,4 +267,4 @@ const deleteRoom = async (req, res) => {
   }
 };
 
-module.exports = { rotateInvitations, createRoom, joinRoom, listRooms, saveSnapshot, getSnapshots, renameRoom, deleteRoom };
+module.exports = { getSnapshot, getInvitations, rotateInvitations, createRoom, joinRoom, listRooms, saveSnapshot, getSnapshots, renameRoom, deleteRoom };

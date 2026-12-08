@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { useParams, useLocation, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate } from 'react-router-dom'
 import Editor, { loader } from '@monaco-editor/react'
 import * as monaco from 'monaco-editor'
 import axios from 'axios'
@@ -60,31 +60,25 @@ function injectCursorStyle(socketId, color, username) {
 // ─── Component ────────────────────────────────────────────────────────────────
 export default function Room({ theme }) {
   const { roomId } = useParams()
-  const location = useLocation()
   const navigate = useNavigate()
   const { user } = useAuth()
 
-  const initialState = location.state || {}
-  const [room] = useState(initialState.room || { id: roomId, name: 'Room', language: 'javascript' })
-  const isCreator = Boolean(user?.id && room?.created_by && user.id === room.created_by)
-  const initialRole = initialState.role || (isCreator ? 'editor' : 'viewer')
-  const [role, setRole] = useState(initialRole)
+  const [roomName, setRoomName] = useState('')
+  const [role, setRole] = useState('viewer')
   const isEditor = role === 'editor'
 
   const isEditorRef = useRef(isEditor)
   isEditorRef.current = isEditor
-  const roleRef = useRef(role)
-  roleRef.current = role
-  const languageRef = useRef(room.language || 'javascript')
+  const languageRef = useRef('javascript')
 
   usePageMeta({
-    title: `${room.name || 'Code Room'} — ${isEditor ? 'Editor' : 'Viewer'}`,
+    title: `${roomName || 'Code Room'} — ${isEditor ? 'Editor' : 'Viewer'}`,
     description: 'Collaborative code room with real-time multi-cursor editing and live compilation.',
     noindex: true
   });
 
   // ── UI state ──────────────────────────────────────────────────────────────
-  const [language, setLanguage] = useState(room.language || 'javascript')
+  const [language, setLanguage] = useState('javascript')
   const [users, setUsers] = useState([])
   const [messages, setMessages] = useState([])
   const [chatInput, setChatInput] = useState('')
@@ -126,7 +120,7 @@ export default function Room({ theme }) {
   /** Replace Y.Doc content — triggers CRDT sync to all peers. */
   const setYjsCode = useCallback((code) => {
     const ydoc = ydocRef.current
-    if (!ydoc) return
+    if (!ydoc || typeof code !== 'string') return
     const ytext = ydoc.getText('monaco')
     ydoc.transact(() => {
       ytext.delete(0, ytext.length)
@@ -226,7 +220,7 @@ export default function Room({ theme }) {
     const emitJoin = () => {
       if (!active || joinSent || !socket.connected) return
       joinSent = true
-      socket.emit('join-room', { roomId, role: roleRef.current, language: languageRef.current })
+      socket.emit('join-room', { roomId })
     }
     function sendEdit(edit) {
       if (!active || !joined || !pending.has(edit) || edit.sending) return
@@ -358,14 +352,14 @@ export default function Room({ theme }) {
       if (bytes.length > 0) Y.applyUpdate(ydoc, bytes, 'remote')
     })
 
-    socket.on('room-state', ({ language: serverLang, users: serverUsers, role: serverRole }) => {
+    socket.on('room-state', ({ name, language: serverLang, users: serverUsers, role: serverRole }) => {
+      setRoomName(name || 'Room')
       if (serverLang) {
         setLanguage(serverLang)
         languageRef.current = serverLang
       }
       if (serverRole) {
         setRole(serverRole)
-        roleRef.current = serverRole
         isEditorRef.current = serverRole === 'editor'
       }
       setUsers(serverUsers || [])
@@ -576,6 +570,8 @@ export default function Room({ theme }) {
     )
   }
 
+  if (!roomName) return <p role="status" className="p-6">Loading workspace…</p>
+
   return (
     <div className="editor-room h-screen bg-dark-900 flex flex-col overflow-hidden">
       <pre className="print-source" ref={printSource} />
@@ -596,7 +592,7 @@ export default function Room({ theme }) {
           </button>
           <div className="h-4 w-px bg-dark-600" />
           <div>
-            <h1 className="font-semibold text-slate-100 text-sm">{room.name}</h1>
+            <h1 className="font-semibold text-slate-100 text-sm">{roomName}</h1>
             <span className={`text-xs ${isEditor ? 'text-accent-green' : 'text-accent-yellow'}`}>
               {isEditor ? 'Editor' : '👁 Viewer'}
             </span>
@@ -812,7 +808,7 @@ export default function Room({ theme }) {
         {/* ── Version History panel ────────────────────────────────────── */}
         {showHistory && (
           <VersionHistory
-            roomId={room.id}
+            roomId={roomId}
             isEditor={isEditor}
             getCode={getCode}           /* prop instead of window global */
             onRestore={(code) => {
