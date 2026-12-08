@@ -80,7 +80,7 @@ export default function PrivacyPolicy() {
           <section className="bg-white/[0.02] border border-white/5 rounded-2xl p-6">
             <h2 className="text-xl font-bold text-white mb-3">5. Data Retention & Security</h2>
             <p>
-              We implement industry-standard security measures including HTTPS, JWT authentication with token versioning, password hashing with bcrypt, parameterized database queries, and secure session management. Workspace snapshots are capped at 100 per room to limit historical data retention. Room code states are persisted in PostgreSQL.
+              We implement post-quantum and defense-in-depth security measures including HTTPS, hybrid HS512 + NIST FIPS 204 ML-DSA-65 session tokens with token versioning, NIST FIPS 203 ML-KEM-768 + X25519 hybrid key exchange with AES-256-GCM transport encryption for real-time workspaces, AES-256-GCM encryption at rest for persisted room states and snapshots, 512-bit scrypt password hashing, and parameterized database queries. Workspace snapshots are capped at 100 per room to limit historical data retention.
             </p>
           </section>
 

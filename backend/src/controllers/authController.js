@@ -1,13 +1,13 @@
 const { randomInt } = require('node:crypto');
-const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const pool = require('../config/db');
 const axios = require('axios');
+const pqCrypto = require('../services/pqCrypto');
 
 const { invalidateUserTokens } = require('../middleware/auth');
 
 const generateToken = (userId, tokenVersion = 1) => {
-  return jwt.sign({ userId, tokenVersion }, process.env.JWT_SECRET, { expiresIn: '7d' });
+  return pqCrypto.signSessionToken({ userId, tokenVersion }, '7d');
 };
 
 const resetSecret = (passwordHash) => {
@@ -25,7 +25,7 @@ const register = async (req, res) => {
     if (existing.rows[0]) {
       return res.status(409).json({ error: 'Email or username already exists' });
     }
-    const hash = await bcrypt.hash(password, 12);
+    const hash = await pqCrypto.hashPassword(password);
     
     // Generate 6 digit OTP
     const otp = randomInt(100000, 1000000).toString();
@@ -79,11 +79,16 @@ const login = async (req, res) => {
     const user = result.rows[0];
     if (!user) return res.status(401).json({ error: 'Invalid email or password' });
     if (!user.password_hash) return res.status(401).json({ error: 'Please use Google sign-in' });
-    const valid = await bcrypt.compare(password, user.password_hash);
+    const valid = await pqCrypto.verifyPassword(password, user.password_hash);
     if (!valid) return res.status(401).json({ error: 'Invalid email or password' });
     
     if (user.is_verified !== true) {
        return res.status(403).json({ error: 'Account not verified', requireOtp: true, email: user.email });
+    }
+
+    if (pqCrypto.needsPasswordUpgrade(user.password_hash)) {
+      const upgradedHash = await pqCrypto.hashPassword(password);
+      await pool.query('UPDATE users SET password_hash = $1 WHERE id = $2', [upgradedHash, user.id]).catch(() => {});
     }
 
     const token = generateToken(user.id, user.token_version || 1);
@@ -231,7 +236,7 @@ const forgotPassword = async (req, res) => {
     
     const user = result.rows[0];
     const secret = resetSecret(user.password_hash);
-    const resetToken = jwt.sign({ userId: user.id }, secret, { expiresIn: '15m' });
+    const resetToken = jwt.sign({ userId: user.id }, secret, { algorithm: 'HS512', expiresIn: '15m' });
     const resetLink = `${process.env.CLIENT_URL || 'http://localhost:5173'}/reset-password?token=${resetToken}`;
     
     try {
@@ -284,9 +289,9 @@ const resetPassword = async (req, res) => {
     }
 
     const secret = resetSecret(user.password_hash);
-    const decoded = jwt.verify(token, secret);
+    const decoded = jwt.verify(token, secret, { algorithms: ['HS512', 'HS256'] });
     
-    const hash = await bcrypt.hash(newPassword, 12);
+    const hash = await pqCrypto.hashPassword(newPassword);
     
     // Increment token_version to invalidate all existing 7-day JWT sessions
     const changed = await pool.query(

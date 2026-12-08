@@ -21,6 +21,8 @@
     ]
   },
   "dependencies": {
+    "@noble/curves": "^1.9.7",
+    "@noble/post-quantum": "^0.4.1",
     "axios": "^1.15.0",
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",

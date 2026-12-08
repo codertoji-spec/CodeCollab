@@ -10,6 +10,7 @@ const session = require('express-session');
 const passport = require('./config/passport');
 const jwt = require('jsonwebtoken');
 const pool = require('./config/db');
+const pqCrypto = require('./services/pqCrypto');
 
 const authRoutes = require('./routes/auth');
 const roomRoutes = require('./routes/rooms');
@@ -65,6 +66,13 @@ app.use('/api/auth', authRoutes);
 app.use('/api/rooms', roomRoutes);
 app.use('/api/execute', executeRoutes);
 
+app.get('/api/security/pq', (req, res) => {
+  res.json({
+    ...pqCrypto.SUITE_INFO,
+    dsaPublicKey: pqCrypto.getDsaPublicKeyBase64Url(),
+  });
+});
+
 app.get('/api/health', async (req, res) => {
   try {
     await pool.query('SELECT 1');
@@ -93,7 +101,7 @@ io.use(async (socket, next) => {
 
   let decoded;
   try {
-    decoded = jwt.verify(token, process.env.JWT_SECRET);
+    decoded = pqCrypto.verifySessionToken(token);
   } catch {
     return next(new Error('AUTH_INVALID'));
   }
@@ -155,6 +163,48 @@ const clearSocketRateLimits = (socketId) => {
 const AUTO_SNAPSHOT_INTERVAL = 10 * 60 * 1000; // 10 minutes
 const autoSnapshotTimers = new Map();
 
+const saveAutoSnapshot = async (roomId, code, label, savedBy = null) => {
+  if (!code || !code.trim()) return;
+  const encrypted = pqCrypto.encryptTextAtRest(code);
+  if (savedBy) {
+    await pool.query(
+      'INSERT INTO code_snapshots (room_id, code, label, saved_by) VALUES ($1, $2, $3, $4)',
+      [roomId, encrypted, label, savedBy]
+    );
+  } else {
+    await pool.query(
+      'INSERT INTO code_snapshots (room_id, code, label) VALUES ($1, $2, $3)',
+      [roomId, encrypted, label]
+    );
+  }
+};
+
+const emitEncryptedOrPlain = (targetSocket, roomId, eventName, plainPayload, binary = false) => {
+  if (targetSocket.pqKey) {
+    const raw = binary
+      ? (Buffer.isBuffer(plainPayload) ? plainPayload : Buffer.from(plainPayload))
+      : Buffer.from(JSON.stringify(plainPayload), 'utf8');
+    const box = pqCrypto.encryptBox(raw, targetSocket.pqKey, `codecollab-ws:${roomId}:${eventName}`);
+    targetSocket.emit(eventName, { pq: true, box });
+    return;
+  }
+  if (eventName === 'yjs-update') {
+    targetSocket.emit(eventName, { update: plainPayload });
+  } else {
+    targetSocket.emit(eventName, plainPayload);
+  }
+};
+
+const broadcastToRoom = (roomId, eventName, plainPayload, { excludeSocketId = null, binary = false } = {}) => {
+  const members = io.sockets.adapter.rooms.get(roomId);
+  if (!members) return;
+  for (const sid of members) {
+    if (excludeSocketId && sid === excludeSocketId) continue;
+    const target = io.sockets.sockets.get(sid);
+    if (target) emitEncryptedOrPlain(target, roomId, eventName, plainPayload, binary);
+  }
+};
+
 const scheduleAutoSnapshot = (roomId) => {
   if (autoSnapshotTimers.has(roomId)) return; // already scheduled
   const timer = setInterval(async () => {
@@ -163,10 +213,7 @@ const scheduleAutoSnapshot = (roomId) => {
     const code = yjsManager.getText(roomId);
     if (!code.trim()) return;
     try {
-      await pool.query(
-        'INSERT INTO code_snapshots (room_id, code, label) VALUES ($1, $2, $3)',
-        [roomId, code, 'Auto-save']
-      );
+      await saveAutoSnapshot(roomId, code, 'Auto-save');
       // Keep max 100 snapshots per room — delete oldest beyond limit
       await pool.query(
         `DELETE FROM code_snapshots
@@ -203,6 +250,37 @@ io.on('connection', (socket) => {
   }, Math.max(0, socket.expiresAt - Date.now()));
   socket.once('disconnect', () => clearTimeout(expiryTimer));
   console.log(`Socket connected: ${socket.id} (user: ${username})`);
+
+  // Initiate NIST FIPS 203 Hybrid KEM (ML-KEM-768 + X25519) signed with ML-DSA-65
+  if (process.env.JWT_SECRET) {
+    try {
+      const challenge = pqCrypto.createKemChallenge(socket.id);
+      socket.pqChallenge = challenge;
+      socket.emit('pq-kem-init', {
+        publicKey: challenge.publicKey,
+        signature: challenge.signature,
+        dsaPublicKey: challenge.dsaPublicKey,
+        suite: pqCrypto.SUITE_INFO,
+      });
+    } catch (err) {
+      console.error('[PQ KEM init] Error:', err.message);
+    }
+  }
+
+  socket.on('pq-kem-exchange', ({ cipherText } = {}, callback) => {
+    const ack = typeof callback === 'function' ? callback : () => {};
+    if (!checkSocketRateLimit(socket.id, 'pq-kem-exchange', 5)) return ack('rate_limited');
+    if (!socket.pqChallenge || !cipherText) return ack('rejected');
+    try {
+      socket.pqKey = pqCrypto.deriveKemSessionKey(cipherText, socket.pqChallenge, socket.id);
+      socket.pqChallenge = null;
+      socket.emit('pq-ready', { active: true, suite: pqCrypto.SUITE_INFO });
+      ack('ready');
+    } catch (err) {
+      console.error('[PQ KEM exchange] Error:', err.message);
+      ack('rejected');
+    }
+  });
 
   socket.on('join-room', async (payload) => {
     try {
@@ -246,12 +324,8 @@ io.on('connection', (socket) => {
           if (oldMeta.users.size === 0) {
             clearAutoSnapshot(oldRoomId);
             const code = yjsManager.getText(oldRoomId);
-            if (code && code.trim()) {
-              pool.query(
-                'INSERT INTO code_snapshots (room_id, code, label, saved_by) VALUES ($1, $2, $3, $4)',
-                [oldRoomId, code, 'Auto-save on exit', userId]
-              ).catch(err => console.error('[AutoSnapshot on exit] Error:', err.message));
-            }
+            saveAutoSnapshot(oldRoomId, code, 'Auto-save on exit', userId)
+              .catch(err => console.error('[AutoSnapshot on exit] Error:', err.message));
             delete roomMeta[oldRoomId];
           } else {
             io.to(oldRoomId).emit('users-update', Array.from(oldMeta.users.values()));
@@ -282,7 +356,12 @@ io.on('connection', (socket) => {
       });
 
       if (yjsState) {
-        socket.emit('yjs-init', Buffer.from(yjsState));
+        if (socket.pqKey) {
+          const box = pqCrypto.encryptBox(Buffer.from(yjsState), socket.pqKey, `codecollab-ws:${roomId}:yjs-init`);
+          socket.emit('yjs-init', { pq: true, box });
+        } else {
+          socket.emit('yjs-init', Buffer.from(yjsState));
+        }
       }
 
       socket.to(roomId).emit('user-joined', { socketId: socket.id, userId, username, role: actualRole });
@@ -293,7 +372,7 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('yjs-update', ({ roomId, update } = {}, callback) => {
+  socket.on('yjs-update', ({ roomId, update, pq, box } = {}, callback) => {
     const acknowledge = typeof callback === 'function' ? callback : () => {};
     // 1. Verify socket is joined to this room
     if (!roomId || !socket.data?.roomId || socket.data.roomId !== roomId) return acknowledge('rejected');
@@ -305,15 +384,23 @@ io.on('connection', (socket) => {
 
     // 2. Strict authorization: user must be editor AND the verified socket user
     if (!user || user.role !== 'editor' || user.userId !== userId) return acknowledge('rejected');
-    if (!update) return acknowledge('rejected');
 
     try {
-      const updateBytes = Buffer.isBuffer(update) ? update : Buffer.from(update);
+      let updateBytes;
+      if (pq === true && box) {
+        if (!socket.pqKey) return acknowledge('rejected');
+        updateBytes = pqCrypto.decryptBox(box, socket.pqKey, `codecollab-ws:${roomId}:yjs-update`);
+        if (!updateBytes) return acknowledge('rejected');
+      } else {
+        if (!update) return acknowledge('rejected');
+        updateBytes = Buffer.isBuffer(update) ? update : Buffer.from(update);
+      }
+
       // Prevent oversized single update payload abuse (> 500KB)
       if (updateBytes.length > 500 * 1024) return acknowledge('rejected');
 
       yjsManager.applyUpdate(roomId, updateBytes, acknowledge);
-      socket.to(roomId).emit('yjs-update', { update: updateBytes });
+      broadcastToRoom(roomId, 'yjs-update', updateBytes, { excludeSocketId: socket.id, binary: true });
     } catch (err) {
       acknowledge('rejected');
       console.error(`[Socket yjs-update] Error for room ${roomId}:`, err.message);
@@ -337,12 +424,8 @@ io.on('connection', (socket) => {
 
     // Auto-snapshot on language change
     const code = yjsManager.getText(roomId);
-    if (code.trim()) {
-      pool.query(
-        'INSERT INTO code_snapshots (room_id, code, label, saved_by) VALUES ($1, $2, $3, $4)',
-        [roomId, code, `Before switch to ${language}`, userId]
-      ).catch(err => console.error('[Snapshot] language-change error:', err.message));
-    }
+    saveAutoSnapshot(roomId, code, `Before switch to ${language}`, userId)
+      .catch(err => console.error('[Snapshot] language-change error:', err.message));
 
     pool.query('UPDATE rooms SET language = $1 WHERE id = $2', [language, roomId])
       .catch(err => console.error('[DB] Error updating room language:', err.message));
@@ -356,15 +439,27 @@ io.on('connection', (socket) => {
     socket.to(roomId).emit('cursor-update', { socketId: socket.id, username, position, selection });
   });
 
-  socket.on('chat-message', ({ roomId, message } = {}) => {
+  socket.on('chat-message', ({ roomId, message, pq, box } = {}) => {
     if (!roomId || !socket.data?.roomId || socket.data.roomId !== roomId) return;
     if (!checkSocketRateLimit(socket.id, 'chat-message', 10)) return;
-    if (!message || typeof message !== 'string') return;
 
-    const sanitized = message.trim().slice(0, 500);
+    let rawMessage = message;
+    if (pq === true && box) {
+      if (!socket.pqKey) return;
+      try {
+        const plain = pqCrypto.decryptBox(box, socket.pqKey, `codecollab-ws:${roomId}:chat-message`);
+        if (!plain) return;
+        rawMessage = JSON.parse(plain.toString('utf8'))?.message;
+      } catch {
+        return;
+      }
+    }
+
+    if (!rawMessage || typeof rawMessage !== 'string') return;
+    const sanitized = rawMessage.trim().slice(0, 500);
     if (!sanitized) return;
 
-    io.to(roomId).emit('chat-message', {
+    broadcastToRoom(roomId, 'chat-message', {
       socketId: socket.id,
       username,
       message: sanitized,
@@ -414,12 +509,8 @@ io.on('connection', (socket) => {
       if (meta.users.size === 0) {
         clearAutoSnapshot(roomId);
         const code = yjsManager.getText(roomId);
-        if (code && code.trim()) {
-          pool.query(
-            'INSERT INTO code_snapshots (room_id, code, label, saved_by) VALUES ($1, $2, $3, $4)',
-            [roomId, code, 'Auto-save on exit', userId]
-          ).catch(err => console.error('[AutoSnapshot on exit] Error:', err.message));
-        }
+        saveAutoSnapshot(roomId, code, 'Auto-save on exit', userId)
+          .catch(err => console.error('[AutoSnapshot on exit] Error:', err.message));
         delete roomMeta[roomId];
       } else {
         io.to(roomId).emit('users-update', Array.from(meta.users.values()));
@@ -432,6 +523,8 @@ io.on('connection', (socket) => {
   });
 
   socket.on('disconnect', async () => {
+    socket.pqKey = null;
+    socket.pqChallenge = null;
     clearSocketRateLimits(socket.id);
     const { roomId } = socket.data || {};
     if (!roomId) return;
@@ -449,12 +542,8 @@ io.on('connection', (socket) => {
       if (meta.users.size === 0) {
         clearAutoSnapshot(roomId);
         const code = yjsManager.getText(roomId);
-        if (code && code.trim()) {
-          pool.query(
-            'INSERT INTO code_snapshots (room_id, code, label, saved_by) VALUES ($1, $2, $3, $4)',
-            [roomId, code, 'Auto-save on exit', userId]
-          ).catch(err => console.error('[AutoSnapshot on exit] Error:', err.message));
-        }
+        saveAutoSnapshot(roomId, code, 'Auto-save on exit', userId)
+          .catch(err => console.error('[AutoSnapshot on exit] Error:', err.message));
         delete roomMeta[roomId];
       } else {
         io.to(roomId).emit('users-update', Array.from(meta.users.values()));

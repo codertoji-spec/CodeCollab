@@ -1,7 +1,8 @@
+const { randomBytes } = require('node:crypto');
 const passport = require('passport');
 const LocalStrategy = require('passport-local').Strategy;
 const GoogleStrategy = require('passport-google-oauth20').Strategy;
-const bcrypt = require('bcryptjs');
+const pqCrypto = require('../services/pqCrypto');
 const pool = require('./db');
 
 passport.use(new LocalStrategy(
@@ -12,7 +13,7 @@ passport.use(new LocalStrategy(
       const user = result.rows[0];
       if (!user) return done(null, false, { message: 'Invalid email or password' });
       if (!user.password_hash) return done(null, false, { message: 'Please use Google sign-in for this account' });
-      const valid = await bcrypt.compare(password, user.password_hash);
+      const valid = await pqCrypto.verifyPassword(password, user.password_hash);
       if (!valid || user.is_verified !== true) return done(null, false, { message: 'Invalid email or password' });
       return done(null, user);
     } catch (err) {
@@ -40,7 +41,7 @@ if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_ID !== 'your_googl
         // A matching address alone does not authorize linking a second credential.
         const claimed = await pool.query('SELECT id FROM users WHERE email = $1', [email]);
         if (claimed.rowCount) return done(null, false);
-        const username = profile.displayName.replace(/\s+/g, '_').toLowerCase() + '_' + Math.random().toString(36).substr(2, 4);
+        const username = profile.displayName.replace(/\s+/g, '_').toLowerCase() + '_' + randomBytes(2).toString('hex');
         const newUser = await pool.query(
           'INSERT INTO users (username, email, google_id, avatar_url, is_verified) VALUES ($1, $2, $3, $4, true) RETURNING *',
           [username, email, profile.id, avatarUrl]

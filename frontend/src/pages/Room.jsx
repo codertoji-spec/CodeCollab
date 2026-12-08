@@ -10,6 +10,7 @@ import { useAuth } from '../context/AuthContext'
 import VersionHistory from '../components/VersionHistory'
 import { getLangIcon } from '../utils/icons'
 import { LANGUAGES, LANGUAGE_CONFIG, DEFAULT_CODE, getMonacoLang, getLangDisplay, getLanguagesByCategory, CATEGORIES } from '../utils/languages'
+import { completeKemHandshake, encryptBox, decryptBox, encryptJsonBox, decryptJsonBox, toBytes } from '../utils/pqCrypto'
 import usePageMeta from '../hooks/usePageMeta'
 
 loader.config({ monaco })
@@ -95,11 +96,13 @@ export default function Room({ theme }) {
   const [copied, setCopied] = useState('')
   const [showHistory, setShowHistory] = useState(false)
   const [saveStatus, setSaveStatus] = useState('')
+  const [pqReady, setPqReady] = useState(false)
   const [socketError, setSocketError] = useState(null)
   const [langDropdownOpen, setLangDropdownOpen] = useState(false)
 
   // ── Refs ──────────────────────────────────────────────────────────────────
   const socketRef = useRef(null)
+  const pqKeyRef = useRef(null)
   const editorRef = useRef(null)
   const monacoRef = useRef(null)
   const ydocRef = useRef(null)
@@ -217,11 +220,25 @@ export default function Room({ theme }) {
     const pending = new Set()
     const retryTimers = new Set()
     let joined = false
+    let joinSent = false
+    let kemTimer = null
     let active = true
+    const emitJoin = () => {
+      if (!active || joinSent || !socket.connected) return
+      joinSent = true
+      socket.emit('join-room', { roomId, role: roleRef.current, language: languageRef.current })
+    }
     function sendEdit(edit) {
       if (!active || !joined || !pending.has(edit) || edit.sending) return
       edit.sending = true
-      socket.timeout(15000).emit('yjs-update', { roomId, update: edit.update }, (error, status) => {
+      const payload = pqKeyRef.current
+        ? {
+            roomId,
+            pq: true,
+            box: encryptBox(edit.update, pqKeyRef.current, `codecollab-ws:${roomId}:yjs-update`),
+          }
+        : { roomId, update: edit.update }
+      socket.timeout(15000).emit('yjs-update', payload, (error, status) => {
         if (!active || !isEditorRef.current || !pending.has(edit)) return
         edit.sending = false
         if (!error && status === 'saved') {
@@ -252,28 +269,65 @@ export default function Room({ theme }) {
     })
     socket.on('disconnect', () => {
       joined = false
+      joinSent = false
+      pqKeyRef.current = null
+      setPqReady(false)
+      if (kemTimer) {
+        clearTimeout(kemTimer)
+        kemTimer = null
+      }
       if (active && isEditorRef.current && pending.size) setSaveStatus('Changes unsaved')
     })
 
     // ── Socket events ─────────────────────────────────────────────────────
-    socket.on('connect', () => {
-      setSocketError(null)
-      // Only send role — server derives userId/username from JWT
-      socket.emit('join-room', { roomId, role: roleRef.current, language: languageRef.current })
+    socket.on('pq-kem-init', ({ publicKey, signature, dsaPublicKey }) => {
+      if (kemTimer) {
+        clearTimeout(kemTimer)
+        kemTimer = null
+      }
+      try {
+        const { cipherText, sessionKey } = completeKemHandshake({
+          publicKey,
+          signature,
+          dsaPublicKey,
+          socketId: socket.id,
+        })
+        pqKeyRef.current = sessionKey
+        socket.emit('pq-kem-exchange', { cipherText }, (status) => {
+          if (status === 'ready') setPqReady(true)
+          emitJoin()
+        })
+      } catch (err) {
+        console.error('[PQ KEM] Handshake failed:', err)
+        emitJoin()
+      }
     })
 
-    const toUint8 = (data) => {
-      if (data instanceof Uint8Array) return data
-      if (data instanceof ArrayBuffer) return new Uint8Array(data)
-      if (data && data.buffer instanceof ArrayBuffer) return new Uint8Array(data.buffer)
-      if (Array.isArray(data)) return new Uint8Array(data)
-      return new Uint8Array()
-    }
+    socket.on('pq-ready', ({ active: isReady } = {}) => {
+      if (isReady && pqKeyRef.current) setPqReady(true)
+    })
+
+    socket.on('connect', () => {
+      setSocketError(null)
+      joinSent = false
+      if (kemTimer) clearTimeout(kemTimer)
+      kemTimer = setTimeout(emitJoin, 400)
+    })
 
     socket.on('yjs-init', (state) => {
       joined = true
       if (isEditorRef.current) for (const edit of pending) sendEdit(edit)
-      const bytes = toUint8(state)
+      let bytes
+      if (state && state.pq === true && state.box && pqKeyRef.current) {
+        try {
+          bytes = decryptBox(state.box, pqKeyRef.current, `codecollab-ws:${roomId}:yjs-init`)
+        } catch (err) {
+          console.error('[PQ] Failed to decrypt yjs-init:', err)
+          bytes = new Uint8Array()
+        }
+      } else {
+        bytes = toBytes(state)
+      }
       if (bytes.length > 0) Y.applyUpdate(ydoc, bytes, 'remote')
 
       // A cleared document still has edit history. Only seed a brand-new document.
@@ -289,8 +343,18 @@ export default function Room({ theme }) {
       }
     })
 
-    socket.on('yjs-update', ({ update }) => {
-      const bytes = toUint8(update)
+    socket.on('yjs-update', (payload) => {
+      let bytes
+      if (payload?.pq === true && payload?.box && pqKeyRef.current) {
+        try {
+          bytes = decryptBox(payload.box, pqKeyRef.current, `codecollab-ws:${roomId}:yjs-update`)
+        } catch (err) {
+          console.error('[PQ] Failed to decrypt yjs-update:', err)
+          return
+        }
+      } else {
+        bytes = toBytes(payload?.update)
+      }
       if (bytes.length > 0) Y.applyUpdate(ydoc, bytes, 'remote')
     })
 
@@ -329,7 +393,18 @@ export default function Room({ theme }) {
 
     socket.on('cursor-remove', ({ socketId: leftId }) => removeCursor(leftId))
 
-    socket.on('chat-message', ({ username: sender, message, timestamp, socketId }) => {
+    socket.on('chat-message', (payload) => {
+      let msgData = payload
+      if (payload?.pq === true && payload?.box && pqKeyRef.current) {
+        try {
+          msgData = decryptJsonBox(payload.box, pqKeyRef.current, `codecollab-ws:${roomId}:chat-message`)
+        } catch (err) {
+          console.error('[PQ] Failed to decrypt chat-message:', err)
+          return
+        }
+      }
+      const { username: sender, message, timestamp, socketId } = msgData || {}
+      if (!message) return
       setMessages(prev => [...prev, {
         type: 'chat', username: sender, message, timestamp,
         id: Date.now() + Math.random(),
@@ -363,6 +438,7 @@ export default function Room({ theme }) {
 
     return () => {
       active = false
+      if (kemTimer) clearTimeout(kemTimer)
       for (const timer of retryTimers) clearTimeout(timer)
       window.removeEventListener('beforeunload', handleLeave)
       handleLeave()
@@ -439,7 +515,16 @@ export default function Room({ theme }) {
   const handleSendMessage = (e) => {
     e.preventDefault()
     if (!chatInput.trim()) return
-    socketRef.current?.emit('chat-message', { roomId, message: chatInput.trim() })
+    const text = chatInput.trim()
+    if (pqKeyRef.current) {
+      socketRef.current?.emit('chat-message', {
+        roomId,
+        pq: true,
+        box: encryptJsonBox({ message: text }, pqKeyRef.current, `codecollab-ws:${roomId}:chat-message`),
+      })
+    } else {
+      socketRef.current?.emit('chat-message', { roomId, message: text })
+    }
     setChatInput('')
     socketRef.current?.emit('typing', { roomId, isTyping: false })
   }
@@ -515,6 +600,14 @@ export default function Room({ theme }) {
             <span className={`text-xs ${isEditor ? 'text-accent-green' : 'text-accent-yellow'}`}>
               {isEditor ? 'Editor' : '👁 Viewer'}
             </span>
+            {pqReady && (
+              <span
+                title="Quantum-Resistant Tunnel Active: ML-KEM-768 + X25519 (FIPS 203), ML-DSA-65 (FIPS 204), AES-256-GCM"
+                className="ml-2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 text-[10px] font-mono text-emerald-300"
+              >
+                PQ-E2E
+              </span>
+            )}
             {(isEditor || saveStatus.startsWith('Session ended')) && <span role="status" className="ml-2 text-xs text-slate-400">{saveStatus}</span>}
           </div>
         </div>

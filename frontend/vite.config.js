@@ -23,6 +23,15 @@ export default defineConfig({
           'vendor-yjs': ['yjs', 'y-monaco'],
           // Socket.io client
           'vendor-socket': ['socket.io-client'],
+          // Post-Quantum Cryptography (ML-KEM-768, ML-DSA-65, X25519, AES-GCM)
+          'vendor-pqc': [
+            '@noble/post-quantum/ml-kem.js',
+            '@noble/post-quantum/ml-dsa.js',
+            '@noble/curves/ed25519.js',
+            '@noble/ciphers/aes.js',
+            '@noble/hashes/hkdf.js',
+            '@noble/hashes/sha2.js',
+          ],
         },
       },
     },

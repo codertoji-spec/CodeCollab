@@ -1,4 +1,4 @@
-const jwt = require('jsonwebtoken');
+const pqCrypto = require('../services/pqCrypto');
 const pool = require('../config/db');
 
 /**
@@ -38,10 +38,10 @@ const authenticateToken = async (req, res, next) => {
     return res.status(401).json({ error: 'Access token required' });
   }
 
-  // 1. Verify signature + expiry (pure CPU, no I/O)
+  // 1. Verify signature + expiry (HS512 + NIST FIPS 204 ML-DSA-65, or legacy JWT)
   let decoded;
   try {
-    decoded = jwt.verify(token, process.env.JWT_SECRET);
+    decoded = pqCrypto.verifySessionToken(token);
   } catch {
     return res.status(403).json({ error: 'Invalid or expired token' });
   }

@@ -1,6 +1,7 @@
 const pool = require('../config/db');
 const { randomInt } = require('node:crypto');
 const yjsManager = require('../services/yjsManager');
+const pqCrypto = require('../services/pqCrypto');
 
 const SNAPSHOT_LIMIT = 100; // max snapshots per room
 
@@ -123,9 +124,10 @@ const saveSnapshot = async (req, res) => {
   try {
     await client.query('BEGIN');
 
+    const encryptedCode = pqCrypto.encryptTextAtRest(code);
     const result = await client.query(
       'INSERT INTO code_snapshots (room_id, code, saved_by, label) VALUES ($1, $2, $3, $4) RETURNING *',
-      [roomId, code, req.user.id, label?.trim() || null]
+      [roomId, encryptedCode, req.user.id, label?.trim() || null]
     );
 
     // Enforce limit: delete oldest snapshots beyond SNAPSHOT_LIMIT
@@ -152,7 +154,7 @@ const saveSnapshot = async (req, res) => {
 
     res.json({
       message: 'Snapshot saved',
-      snapshot: result.rows[0],
+      snapshot: { ...result.rows[0], code },
       total: parseInt(countResult.rows[0].count, 10),
     });
   } catch (err) {
@@ -178,7 +180,12 @@ const getSnapshots = async (req, res) => {
        LIMIT $2`,
       [roomId, SNAPSHOT_LIMIT]
     );
-    res.json({ snapshots: result.rows });
+    res.json({
+      snapshots: result.rows.map(row => ({
+        ...row,
+        code: pqCrypto.decryptTextAtRest(row.code),
+      })),
+    });
   } catch (err) {
     console.error('Get snapshots error:', err);
     res.status(500).json({ error: 'Server error' });

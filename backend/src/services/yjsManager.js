@@ -9,6 +9,7 @@
  */
 const Y = require('yjs');
 const pool = require('../config/db');
+const pqCrypto = require('./pqCrypto');
 
 class YjsManager {
   constructor() {
@@ -42,7 +43,8 @@ class YjsManager {
         const res = await pool.query('SELECT yjs_state FROM rooms WHERE id = $1', [roomId]);
         const stored = res.rows[0]?.yjs_state;
         if (stored && stored.length > 0) {
-          Y.applyUpdate(doc, new Uint8Array(stored));
+          const decrypted = pqCrypto.decryptAtRest(stored);
+          Y.applyUpdate(doc, new Uint8Array(decrypted));
           console.log(`[Yjs] Restored state for room ${roomId} (${stored.length} bytes)`);
         }
       } catch (err) {
@@ -116,11 +118,12 @@ class YjsManager {
     const doc = this.docs.get(roomId);
     if (!doc) return;
     const state = Buffer.from(Y.encodeStateAsUpdate(doc));
+    const storedState = pqCrypto.encryptAtRest(state);
     const receipts = this.receipts.get(roomId) || [];
     this.receipts.delete(roomId);
     const previous = this.writes.get(roomId) || Promise.resolve();
     const write = previous.catch(() => {}).then(() =>
-      pool.query('UPDATE rooms SET yjs_state = $1 WHERE id = $2', [state, roomId])
+      pool.query('UPDATE rooms SET yjs_state = $1 WHERE id = $2', [storedState, roomId])
     );
     this.writes.set(roomId, write);
     try {
