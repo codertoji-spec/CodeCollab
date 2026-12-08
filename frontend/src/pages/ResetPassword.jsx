@@ -1,5 +1,5 @@
 import PasswordInput from '../components/PasswordInput'
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import usePageMeta from '../hooks/usePageMeta';
 
@@ -8,7 +8,13 @@ const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 export default function ResetPassword() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const token = params.get('token');
+  const [token] = useState(() => params.get('token'));
+
+  useEffect(() => {
+    if (params.get('token')) {
+      window.history.replaceState(null, '', '/reset-password');
+    }
+  }, [params]);
   
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');

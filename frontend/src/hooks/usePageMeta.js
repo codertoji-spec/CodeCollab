@@ -50,7 +50,7 @@ export default function usePageMeta({ title, description, path, noindex = false 
         metaRobots.name = 'robots';
         document.head.appendChild(metaRobots);
       }
-      metaRobots.setAttribute('content', 'noindex, nofollow');
+      metaRobots.setAttribute('content', 'noindex, nofollow, noarchive, nosnippet');
     } else if (metaRobots) {
       metaRobots.setAttribute('content', 'index, follow');
     }

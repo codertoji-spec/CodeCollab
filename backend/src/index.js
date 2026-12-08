@@ -11,6 +11,7 @@ const passport = require('./config/passport');
 const jwt = require('jsonwebtoken');
 const pool = require('./config/db');
 const pqCrypto = require('./services/pqCrypto');
+const { dorkGuard, noStore } = require('./middleware/dorkGuard');
 
 const authRoutes = require('./routes/auth');
 const roomRoutes = require('./routes/rooms');
@@ -18,6 +19,7 @@ const executeRoutes = require('./routes/execute');
 const yjsManager = require('./services/yjsManager');
 
 const app = express();
+app.disable('x-powered-by');
 const server = http.createServer(app);
 
 const io = new Server(server, {
@@ -30,16 +32,24 @@ const io = new Server(server, {
 
 const isProduction = process.env.NODE_ENV === 'production';
 
-// ── Security headers ──────────────────────────────────────────────────────────
+// ── Security & anti-indexing headers ──────────────────────────────────────────
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive, nosnippet');
   if (isProduction) {
     res.setHeader('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
   }
   next();
+});
+
+// Block common dork / scanner probes for dotfiles, backups, and config artifacts
+app.use(dorkGuard);
+
+app.get('/robots.txt', (req, res) => {
+  res.type('text/plain').send('User-agent: *\nDisallow: /\n');
 });
 
 app.use(cors({
@@ -62,9 +72,9 @@ app.use(session({
 app.use(passport.initialize());
 app.use(passport.session());
 
-app.use('/api/auth', authRoutes);
-app.use('/api/rooms', roomRoutes);
-app.use('/api/execute', executeRoutes);
+app.use('/api/auth', noStore, authRoutes);
+app.use('/api/rooms', noStore, roomRoutes);
+app.use('/api/execute', noStore, executeRoutes);
 
 app.get('/api/security/pq', (req, res) => {
   res.json({
@@ -78,7 +88,8 @@ app.get('/api/health', async (req, res) => {
     await pool.query('SELECT 1');
     res.json({ status: 'ok', db: 'connected', app: 'CodeCollab' });
   } catch (err) {
-    res.status(500).json({ status: 'error', db: err.message, app: 'CodeCollab' });
+    console.error('[Health] DB check failed:', err.message);
+    res.status(500).json({ status: 'error', db: 'disconnected', app: 'CodeCollab' });
   }
 });
 
@@ -557,7 +568,7 @@ io.on('connection', (socket) => {
 
 // ── 404 handler ───────────────────────────────────────────────────────────────
 app.use((req, res) => {
-  res.status(404).json({ error: 'Not Found', path: req.path });
+  res.status(404).json({ error: 'Not Found' });
 });
 
 // ── Global error handler ──────────────────────────────────────────────────────

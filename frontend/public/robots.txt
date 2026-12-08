@@ -1,12 +1,17 @@
 User-agent: *
-Allow: /
-Allow: /login
-Allow: /reset-password
-Allow: /privacy
+Allow: /$
+Allow: /login$
+Allow: /help$
+Allow: /privacy$
 Disallow: /dashboard
 Disallow: /my-rooms
 Disallow: /room/
+Disallow: /reset-password
 Disallow: /setup-username
 Disallow: /auth/
+Disallow: /api/
+Disallow: /*.map$
+Disallow: /*.env
+Disallow: /.git/
 
 Sitemap: https://code-collab-woad.vercel.app/sitemap.xml
