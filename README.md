@@ -18,11 +18,13 @@
   <img alt="Yjs CRDT" src="https://img.shields.io/badge/Sync-Yjs%20CRDT-7C3AED?style=flat-square" />
   <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-Supabase-4169E1?style=flat-square&logo=postgresql&logoColor=white" />
   <img alt="Socket.io" src="https://img.shields.io/badge/Realtime-Socket.io-010101?style=flat-square&logo=socketdotio&logoColor=white" />
+  <img alt="Post-Quantum Crypto" src="https://img.shields.io/badge/PQC-ML--KEM--768%20%2B%20ML--DSA--65-10B981?style=flat-square" />
 </p>
 
 <p>
   <a href="https://code-collab-woad.vercel.app"><img alt="Open Live Demo" src="https://img.shields.io/badge/Open%20Live%20Demo-7C3AED?style=for-the-badge&logo=vercel&logoColor=white" height="40" /></a>
   <a href="https://codecollab-gcgs.onrender.com/api/health"><img alt="Backend Health" src="https://img.shields.io/badge/Backend%20API-46E3B7?style=for-the-badge&logo=render&logoColor=black" height="40" /></a>
+  <a href="https://codecollab-gcgs.onrender.com/api/security/pq"><img alt="PQ Security Status" src="https://img.shields.io/badge/PQ%20Suite-Verified-10B981?style=for-the-badge" height="40" /></a>
 </p>
 
 <p>
@@ -80,22 +82,22 @@
       Routes execution through up to 8 configurable JDoodle API accounts. Quota exhaustion or <code>429</code> responses trigger a 5-minute cooldown and automatic failover to the next available account, with custom <code>stdin</code> support.
     </td>
     <td width="33%" valign="top">
-      <h4>🛡️ Auth &amp; Onboarding</h4>
-      Email/password registration with 6-digit OTP verification and single-use password reset tokens sent over Brevo HTTP API (bypassing cloud SMTP blocks), plus Google OAuth with a dedicated <code>/setup-username</code> flow.
+      <h4>🛡️ Post-Quantum Auth &amp; Onboarding</h4>
+      Email/password registration (512-bit <code>scrypt</code> + OTP via Brevo HTTP API), single-use <code>HS512</code> password reset links, Google OAuth with <code>/setup-username</code>, and session tokens dual-signed with <b>HS512 + NIST FIPS 204 ML-DSA-65</b>.
     </td>
   </tr>
   <tr>
     <td width="33%" valign="top">
-      <h4>🗂️ Workspaces &amp; Version History</h4>
-      Manage workspaces from <b>Dashboard</b> and <b>My Rooms</b> (create, join, share codes, rename, delete). Snapshots are captured manually, every 10 minutes while active, before language switches, and on last-user exit (capped at 100 per room).
+      <h4>🗂️ Workspaces &amp; Encrypted History</h4>
+      Manage workspaces from <b>Dashboard</b> and <b>My Rooms</b> (create, join, share/replace codes, rename, delete). Room Yjs states and snapshots are encrypted at rest with <b>AES-256-GCM</b> (<code>HKDF-SHA512</code>) and capped at 100 snapshots per room.
     </td>
     <td width="33%" valign="top">
-      <h4>🔒 Production Hardened</h4>
-      Strict CSP, HSTS, <code>X-Frame-Options: DENY</code>, <code>HttpOnly</code>/<code>SameSite</code> session cookies, <code>512kb</code> JSON limits, sliding-window Socket.io rate limits, and server-verified JWT payloads on every socket handshake.
+      <h4>🔒 PQ Transport &amp; Hardening</h4>
+      WebSocket sessions negotiate ephemeral <b>ML-KEM-768 + X25519</b> (FIPS 203 hybrid) keys verified by <code>ML-DSA-65</code> to encrypt live edits &amp; chat with <code>AES-256-GCM</code>, paired with CSP, HSTS, strict cookies, and Socket.io rate limits.
     </td>
     <td width="33%" valign="top">
       <h4>⚡ Performance &amp; Accessibility</h4>
-      Rollup <code>manualChunks</code> split Monaco, Three.js/OGL, Yjs, Socket.io, and React—cutting the main bundle from <b>3.89 MB</b> to <b>~450 kB</b> (~150 kB gzip)—alongside <code>usePageMeta</code> SEO, <code>:focus-visible</code> rings, and reduced-motion support.
+      Rollup <code>manualChunks</code> split Monaco, Three.js/OGL, Yjs, Socket.io, React, and PQC (<code>vendor-pqc</code>: 23.27 kB gzip)—keeping the main bundle at <b>~471 kB</b> (~158 kB gzip)—alongside <code>usePageMeta</code> SEO, <code>:focus-visible</code> rings, and reduced-motion support.
     </td>
   </tr>
 </table>
@@ -132,19 +134,22 @@ flowchart LR
     PG["PostgreSQL<br/>Users, Rooms, Snapshots<br/>(Supabase)"]
     JD["JDoodle API<br/>8-Account Failover Pool"]
 
-    FE -- "HTTP REST (Auth, Rooms, Snapshots)" --> BE
-    FE <-- "WebSocket (Binary CRDT, Cursors, Chat)" --> BE
+    FE -- "HTTP REST (ML-DSA-65 + HS512 Auth)" --> BE
+    FE <-- "PQ WebSocket (ML-KEM-768 + X25519 + AES-256-GCM)" --> BE
     BE <--> YJS
-    YJS -- "5s Checkpoint + Shutdown Flush" --> PG
-    BE -- "Queries & Version History" --> PG
+    YJS -- "AES-256-GCM Encrypted (5s Checkpoint + Flush)" --> PG
+    BE -- "Encrypted Snapshots & Metadata" --> PG
     BE -- "POST /v1/execute" --> JD
 ```
 
-### How Real-Time Sync & Security Work
+### How Real-Time Sync &amp; Post-Quantum Security Work
 
+- **Hybrid Post-Quantum WebSocket Tunnel ([`pqCrypto.js`](backend/src/services/pqCrypto.js) / [`pqCrypto.js`](frontend/src/utils/pqCrypto.js)):** On connect, the server emits an ephemeral **ML-KEM-768 + X25519** public key signed with its **ML-DSA-65 (FIPS 204)** identity key (`pq-kem-init`). The browser verifies the signature, encapsulates a shared secret (`pq-kem-exchange`), and both sides derive a 256-bit **AES-256-GCM** key via `SHA-512` + `HKDF-SHA512` to encrypt `yjs-init`, `yjs-update`, and `chat-message` frames with per-room/event AAD (`CCPQ1\x00`).
+- **Dual-Signed Session Tokens &amp; `scrypt-512`:** Session tokens combine `HS512` (`HMAC-SHA512`) and `ML-DSA-65` signatures. Passwords hash with memory-hard `scrypt` (`N=16384, r=8, p=1`, 512-bit key) while transparently upgrading legacy `bcrypt` hashes on login.
+- **Database Encryption at Rest:** `rooms.yjs_state` (`BYTEA`) and `code_snapshots.code` (`TEXT`) are encrypted with `AES-256-GCM` (`HKDF-SHA512` subkey) before PostgreSQL writes, while seamlessly reading legacy plaintext rows.
 - **Singleton `Y.Doc` lifecycle ([`yjsManager.js`](backend/src/services/yjsManager.js)):** Maintains one active `Y.Doc` per room in memory, deduplicating concurrent DB hydrations with an in-flight promise map so simultaneous joins never overwrite each other.
-- **Persistence & shutdown safety:** The first pending edit schedules a checkpoint after five seconds. Writes to `rooms.yjs_state` run in order per room. The editor shows **Saved** after PostgreSQL confirms every pending local edit. While the tab stays open, it retains unconfirmed changes for retry after a temporary failure or reconnect. Leaving a room requests an immediate flush.
-- **Zero-trust socket middleware ([`index.js`](backend/src/index.js)):** Verifies the JWT during the Socket.io handshake (`socket.handshake.auth.token`), resolves the user from PostgreSQL, and enforces `room_participants.role` (`editor` vs `viewer`) server-side on `yjs-update`, `language-change`, and `execution-result`.
+- **Persistence &amp; shutdown safety:** The first pending edit schedules a checkpoint after five seconds. Writes to `rooms.yjs_state` run in order per room. The editor shows **Saved** after PostgreSQL confirms every pending local edit. While the tab stays open, it retains unconfirmed changes for retry after a temporary failure or reconnect. Leaving a room requests an immediate flush.
+- **Zero-trust socket middleware ([`index.js`](backend/src/index.js)):** Verifies the hybrid session token during the Socket.io handshake (`socket.handshake.auth.token`), resolves the user from PostgreSQL, and enforces `room_participants.role` (`editor` vs `viewer`) server-side on `yjs-update`, `language-change`, and `execution-result`.
 
 ---
 
@@ -158,6 +163,7 @@ flowchart LR
 | Area | Method & Path | Auth / Role | Description |
 |------|---------------|-------------|-------------|
 | **Health** | `GET /api/health` | Public | Verifies server and PostgreSQL connection |
+| **PQ Security** | `GET /api/security/pq` | Public | Returns active NIST PQC suite &amp; server `ML-DSA-65` public key |
 | **Auth** | `POST /api/auth/register` | Public | Create account and send 6-digit OTP via Brevo |
 | **Auth** | `POST /api/auth/verify-otp` · `POST /api/auth/resend-otp` | Public | Verify email OTP or resend verification code |
 | **Auth** | `POST /api/auth/login` | Public | Email/password sign-in returning JWT |
@@ -178,6 +184,9 @@ flowchart LR
 
 | Event | Direction | Description |
 |-------|-----------|-------------|
+| `pq-kem-init` | Server → Client | Sends ephemeral `ML-KEM-768 + X25519` key signed with `ML-DSA-65` |
+| `pq-kem-exchange` | Client → Server | Sends encapsulated hybrid ciphertext to derive `AES-256-GCM` key |
+| `pq-ready` | Server → Client | Confirms PQ-encrypted WebSocket transport is active |
 | `join-room` | Client → Server | Authenticate membership and join room channel |
 | `room-state` | Server → Client | Initial language, verified role, and active user roster |
 | `yjs-init` | Server → Client | Full Yjs CRDT state vector (`Buffer`) on join |
@@ -285,6 +294,10 @@ DATABASE_URL=postgresql://user:password@localhost:5432/codecollab
 # Set independent random values (generate each with openssl rand -hex 32).
 JWT_SECRET=
 SESSION_SECRET=
+# Optional dedicated root secret for HKDF-SHA512 PQ subkeys (falls back to JWT_SECRET)
+PQ_MASTER_KEY=
+# Required behind HTTPS reverse proxies (e.g. Render) so OAuth state cookies persist
+SESSION_TRUST_PROXY=true
 CLIENT_URL=http://localhost:5173
 SERVER_URL=http://localhost:5000
 
@@ -322,16 +335,16 @@ CodeCollab/
 │       ├── controllers/             # authController, roomController, executeController
 │       ├── middleware/              # JWT auth & server-side roomAccess role enforcement
 │       ├── routes/                  # /api/auth, /api/rooms, /api/execute
-│       ├── services/                # yjsManager (CRDT), executionService (JDoodle), langConfig
+│       ├── services/                # pqCrypto (ML-KEM/ML-DSA/AES-GCM), yjsManager (CRDT), executionService (JDoodle), langConfig
 │       └── __tests__/               # Jest regression & unit test suites
 ├── frontend/
 │   ├── public/                      # favicon.svg, og-image.svg, robots.txt, sitemap.xml
 │   └── src/
-│       ├── pages/                   # Landing, Dashboard, MyRooms, Room, Login, SetupUsername, ResetPassword, PrivacyPolicy, NotFound
-│       ├── components/              # VersionHistory, WebGL/Canvas visuals (GradientWaves, ParticleText, LiquidEther, etc.)
+│       ├── pages/                   # Landing, Dashboard, MyRooms, Room, Login, SetupUsername, ResetPassword, Help, PrivacyPolicy, NotFound
+│       ├── components/              # VersionHistory, RoomInvitations, PasswordInput, SiteShell, WebGL/Canvas visuals
 │       ├── context/AuthContext.jsx  # JWT persistence & auth state
 │       ├── hooks/                   # usePageMeta, useSocket
-│       └── utils/                   # Language configs, icons, formatters
+│       └── utils/                   # pqCrypto (ML-KEM/ML-DSA/AES-GCM), Language configs, icons, formatters
 ├── docker-compose.yml
 └── README.md
 ```
@@ -350,6 +363,9 @@ cd backend && npm test
 
 | Suite | Coverage |
 |-------|----------|
+| [`pqCrypto.test.js`](backend/src/__tests__/pqCrypto.test.js) | `ML-DSA-65 + HS512` tokens, `ML-KEM-768 + X25519` handshake, `AES-256-GCM` boxes &amp; DB at rest, `scrypt` + `bcrypt` migration |
+| [`accountBoundary.test.js`](backend/src/__tests__/accountBoundary.test.js) | OTP attempt bounds, resend cooldowns, unverified OAuth rejections, and private room boundaries |
+| [`productionSecrets.test.js`](backend/src/__tests__/productionSecrets.test.js) | Production startup rejection of missing, short, or sample `JWT_SECRET` / `SESSION_SECRET` values |
 | [`auth.test.js`](backend/src/__tests__/auth.test.js) | JWT verification, token caching/invalidation, and unauthorized rejections |
 | [`executionService.test.js`](backend/src/__tests__/executionService.test.js) | JDoodle multi-account failover, quota cooldowns, timeouts, and error parsing |
 | [`roomRename.test.js`](backend/src/__tests__/roomRename.test.js) | Room rename validation, permissions, and persistence |
@@ -361,6 +377,15 @@ cd backend && npm test
 <a id="faq"></a>
 
 ## FAQ
+
+<details>
+<summary><strong>How does CodeCollab's post-quantum encryption work?</strong></summary>
+
+CodeCollab layers NIST-standardized post-quantum cryptography on top of TLS:
+- **Real-Time Transport:** Each WebSocket connection performs a hybrid **ML-KEM-768 + X25519** (FIPS 203) key exchange authenticated by the server's **ML-DSA-65** (FIPS 204) key, deriving a 256-bit **AES-256-GCM** session key (`HKDF-SHA512`) to encrypt `yjs-init`, `yjs-update`, and `chat-message` payloads (`PQ-E2E` badge in the editor).
+- **Auth &amp; Storage:** Session tokens are dual-signed with `HS512 + ML-DSA-65`, passwords use 512-bit `scrypt`, and persisted room states (`yjs_state`) and snapshots (`code_snapshots`) are encrypted at rest with `AES-256-GCM`. Legacy accounts and unencrypted rows migrate transparently. Note that the backend still decrypts room edits in memory so Yjs CRDT merging and JDoodle code execution continue to work.
+
+</details>
 
 <details>
 <summary><strong>How are Editor and Viewer permissions enforced?</strong></summary>

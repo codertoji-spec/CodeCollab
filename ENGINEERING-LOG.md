@@ -241,3 +241,42 @@ webkit 27.2 PASS site navigation, consent, campaign filtering, search, FAQ, them
 ✓ built in 25.17s
 PASS configured server secret values absent from 101 release files
 ```
+
+## Render deployment & Google OAuth recovery, 2026-12-07
+
+Model for this pass: Gemini 4 Hydrogen. Times are UTC (IST − 05:30).
+
+- 18:21–18:32 UTC — Investigated Google Sign-In failure (`google_failed`) on `https://code-collab-woad.vercel.app`. Verified live that Vercel was serving the `#token=` hash callback (`frontend/src/pages/GoogleSuccess.jsx`), while Render (`https://codecollab-gcgs.onrender.com/api/auth/google`) was still serving the prior `?token=` query-string release without an OAuth `state` parameter because Render's deploy of `96ba428` failed at `backend/src/config/env.js:26` (`JWT_SECRET` shorter than 32 characters).
+- 18:30–18:32 UTC — Updated Render Web Service (`srv-d7meure8bjmc738agvdg`) environment variables with fresh 64-character random `JWT_SECRET` and `SESSION_SECRET` values plus `SESSION_TRUST_PROXY=true` so `express-session` persists the `Secure` OAuth `state` cookie behind Render's TLS proxy. Triggered `Save, rebuild, and deploy` (`dep-dcbfmqnavr4c73d0sjgg`, 44s, `Deploy succeeded` on commit `96ba428`).
+- Verified live `GET /api/health` (`HTTP 200`, `db: "connected"`) and `GET /api/auth/google` (`HTTP 302` with `state=` and `Set-Cookie: connect.sid=...; HttpOnly; Secure; SameSite=None`).
+
+## Post-quantum cryptography upgrade, 2026-12-08
+
+Model for this pass: Gemini 4 Hydrogen. Times are UTC (IST − 05:30).
+
+- 10:23–10:28 UTC — Audited cryptographic primitives across backend and frontend (`jsonwebtoken`, `bcryptjs`, `node:crypto`, `yjsManager.js`, `roomController.js`, `Room.jsx`). Selected pure-JS `@noble/post-quantum@0.4.1` and `@noble/curves@1.9.7` (with `@noble/ciphers` and `@noble/hashes` on the frontend) after verifying that `@noble/post-quantum@0.7.1` is ESM-only and incompatible with Node 20 (`node:20-alpine` in `backend/Dockerfile`) and Jest CJS without ESM flags, and verified `0.4.1`'s `key-first` `ml_dsa65.sign` / `verify` signature order.
+- 10:28–10:31 UTC — Implemented `backend/src/services/pqCrypto.js` and `frontend/src/utils/pqCrypto.js` with:
+  - **Hybrid Key Exchange (NIST FIPS 203):** Ephemeral `ML-KEM-768 + X25519` (`1184 + 32` byte public key, `1088 + 32` byte ciphertext) signed by the server's deterministic `ML-DSA-65` identity key (`pq-kem-init` → `pq-kem-exchange` → `pq-ready`), combining secrets via `SHA-512` + `HKDF-SHA512` into a per-socket 256-bit `AES-256-GCM` transport key.
+  - **Encrypted WebSocket Payloads:** Authenticated `AES-256-GCM` boxes (`CCPQ1\x00` magic header + 12-byte IV + ciphertext + 16-byte tag) with per-room/event AAD (`codecollab-ws:<roomId>:<event>`) for `yjs-init`, `yjs-update`, and `chat-message`, plus a `PQ-E2E` badge in `Room.jsx` and `GET /api/security/pq`.
+  - **Hybrid Auth Tokens (NIST FIPS 204):** Dual-signed 4-part session tokens (`HS512` + `ML-DSA-65`) verified in `middleware/auth.js` and Socket.io `io.use`, with backward-compatible verification of 3-part legacy JWTs and `HS512` password-reset tokens.
+  - **At-Rest Encryption & 512-bit `scrypt`:** Encrypted `rooms.yjs_state` (`BYTEA`) and `code_snapshots.code` (`TEXT`, `CCPQ1:` prefix) with `AES-256-GCM` (`HKDF-SHA512` subkey) while transparently reading legacy plaintext rows. Switched password hashing to `scrypt` (`N=16384, r=8, p=1`, 256-bit salt, 512-bit key) with transparent upgrade of legacy `bcrypt` hashes on login, and replaced `Math.random()` in Google OAuth username generation with `crypto.randomBytes`.
+- 10:31–10:38 UTC — Added `backend/src/__tests__/pqCrypto.test.js`, isolated `@noble/*` into a `vendor-pqc` Vite chunk (`60.09 kB` / `23.27 kB` gzip) in `frontend/vite.config.js`, and updated `PrivacyPolicy.jsx`. Ran all 8 Jest suites (`51/51` passed), verified frontend↔backend key derivation and `AES-256-GCM` interop directly in Node, built the frontend (`18.34s`), ran `verify/e2e/browser-secrets.cjs` (`PASS` across 102 release files), pushed `fb2f778` to `origin/main`, and deployed on Render (`dep-dcbtrhgm7kps73dehrh0`, `23.5s`, `Deploy succeeded`).
+
+### Limits
+
+- The backend holds the `ML-KEM` session key and `HKDF-SHA512` database key in memory so Yjs CRDT merging, snapshot history, and JDoodle code execution continue working; this protects against wire-capture ("Harvest Now, Decrypt Later") and leaked PostgreSQL backups rather than a compromised backend host.
+- `cursor-move`, `language-change`, and `execution-result` socket events remain protected by TLS without `CCPQ1` payload boxing, and the multi-browser Playwright suite (`verify/e2e/journeys.cjs`) was not re-run locally after the PQC edit.
+
+### PQC verification transcript
+
+```text
+Test Suites: 8 passed, 8 total
+Tests:       51 passed, 51 total
+✓ built in 18.34s (vendor-pqc: 60.09 kB / 23.27 kB gzip; index: 471.26 kB / 158.43 kB gzip)
+PASS configured server secret values absent from 102 release files
+FE<->BE PQ Interop: Key match: true | FE->BE & BE->FE AES-256-GCM decrypt OK
+Render deploy dep-dcbtrhgm7kps73dehrh0 (fb2f778): Deploy succeeded in 23.5s
+GET https://codecollab-gcgs.onrender.com/api/health -> HTTP 200 {"status":"ok","db":"connected","app":"CodeCollab"}
+GET https://codecollab-gcgs.onrender.com/api/security/pq -> HTTP 200 status=quantum-resistant
+GET https://code-collab-woad.vercel.app -> /assets/index-CZnE-vqB.js & /assets/vendor-pqc-BbYWJfZA.js
+```
