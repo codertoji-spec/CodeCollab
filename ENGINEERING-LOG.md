@@ -280,3 +280,30 @@ GET https://codecollab-gcgs.onrender.com/api/health -> HTTP 200 {"status":"ok","
 GET https://codecollab-gcgs.onrender.com/api/security/pq -> HTTP 200 status=quantum-resistant
 GET https://code-collab-woad.vercel.app -> /assets/index-CZnE-vqB.js & /assets/vendor-pqc-BbYWJfZA.js
 ```
+
+## Google dork & probe disclosure hardening, 2026-12-08
+
+Model for this pass: Gemini 4 Hydrogen. Times are UTC (IST − 05:30).
+
+- 12:54–12:56 UTC — Audited live Vercel (`https://code-collab-woad.vercel.app`) and Render (`https://codecollab-gcgs.onrender.com`) responses against common Google dork and scanner probes. Found: `Allow: /reset-password` in `frontend/public/robots.txt`, SPA `200 text/html` responses without `X-Robots-Tag` on private/auth routes and dotfile probes (`/.env`, `/.git/config`), `x-powered-by: Express` and missing `robots.txt` / `X-Robots-Tag` on Render, raw `err.message` in `GET /api/health` (`500`), reflected `path` in Express 404 JSON, and `?token=...` remaining in the address bar on `/reset-password`.
+- 12:56–12:57 UTC — Implemented defense-in-depth anti-dork controls:
+  - Added `backend/src/middleware/dorkGuard.js` (`dorkGuard` blocking dotfile, backup, config, `.sql`, `.log`, `.bak`, `.map`, `.yml`, and CMS scanner probes with uniform `404 { error: 'Not Found' }` while keeping `/.well-known/*` accessible; `noStore` adding `Cache-Control: no-store` on `/api/auth`, `/api/rooms`, and `/api/execute`).
+  - Updated `backend/src/index.js`: disabled `X-Powered-By`, set `X-Robots-Tag: noindex, nofollow, noarchive, nosnippet` on all backend responses, added `GET /robots.txt` (`Disallow: /`), removed raw `err.message` from `GET /api/health`, and removed reflected `path` from 404 JSON.
+  - Updated `frontend/public/robots.txt` (removed `/reset-password` allow; disallowed `/reset-password`, `/setup-username`, `/auth/`, `/dashboard`, `/my-rooms`, `/room/`, `/api/`, `/*.map$`, `/*.env`, `/.git/`), `frontend/public/sitemap.xml` (added `/help`), `frontend/vercel.json` (added `X-Robots-Tag: noindex, nofollow, noarchive, nosnippet` and `Cache-Control: no-store` on private/auth/API routes plus `X-Robots-Tag` on sensitive file extensions), `frontend/src/hooks/usePageMeta.js` (`noindex, nofollow, noarchive, nosnippet`), `frontend/src/pages/ResetPassword.jsx` (scrubs `?token=` via `window.history.replaceState` after reading it into state), and `frontend/vite.config.js` (`build.sourcemap: false`).
+- 12:57–13:01 UTC — Added `backend/src/__tests__/dorkHardening.test.js`, validated `frontend/vercel.json`, ran all 9 Jest suites (`70/70` passed), rebuilt frontend (`19.91s`, 0 `.map` files in `frontend/dist`), ran `verify/e2e/browser-secrets.cjs` (`PASS` across 102 release files), pushed `9e4c35a` to `origin/main`, and deployed on Render (`dep-dcbvug40916s73e8ba90`, `20s`, `Deploy succeeded | Live`). Verified live headers on both Render and Vercel.
+
+### Dork hardening verification transcript
+
+```text
+Test Suites: 9 passed, 9 total
+Tests:       70 passed, 70 total
+✓ built in 19.91s (0 .map files in frontend/dist)
+PASS configured server secret values absent from 102 release files
+Render deploy dep-dcbvug40916s73e8ba90 (9e4c35a): Deploy succeeded | Live in 20s
+GET https://codecollab-gcgs.onrender.com/robots.txt -> HTTP 200 (Disallow: /), x-robots-tag: noindex, nofollow, noarchive, nosnippet, x-powered-by absent
+GET https://codecollab-gcgs.onrender.com/.env -> HTTP 404, x-robots-tag: noindex, nofollow, noarchive, nosnippet
+GET https://code-collab-woad.vercel.app/robots.txt -> HTTP 200 (updated Disallow rules)
+GET https://code-collab-woad.vercel.app/reset-password -> HTTP 200, cache-control: no-store, x-robots-tag: noindex, nofollow, noarchive, nosnippet
+GET https://code-collab-woad.vercel.app/dashboard -> HTTP 200, cache-control: no-store, x-robots-tag: noindex, nofollow, noarchive, nosnippet
+GET https://code-collab-woad.vercel.app/.env -> HTTP 200, x-robots-tag: noindex, nofollow, noarchive, nosnippet
+```
