@@ -250,13 +250,13 @@ const LANGUAGE_SPECS = {
   cpp: {
     file: 'main.cpp',
     compile: (src, bin) => ['g++', ['-std=c++17', '-O2', '-o', bin, src]],
-    run: () => ['./main'],
+    run: () => ['./main', []],
     strictAs: true,
   },
   c: {
     file: 'main.c',
     compile: (src, bin) => ['gcc', ['-O2', '-o', bin, src, '-lm']],
-    run: () => ['./main'],
+    run: () => ['./main', []],
     strictAs: true,
   },
   javascript: {
@@ -291,12 +291,12 @@ const LANGUAGE_SPECS = {
   go: {
     file: 'main.go',
     compile: (src, bin) => ['go', ['build', '-o', bin, src]],
-    run: () => ['./main'],
+    run: () => ['./main', []],
   },
   rust: {
     file: 'main.rs',
     compile: (src, bin) => ['rustc', ['-O', '-o', bin, src]],
-    run: () => ['./main'],
+    run: () => ['./main', []],
     strictAs: true,
   },
   ruby: {
@@ -336,7 +336,7 @@ const LANGUAGE_SPECS = {
   haskell: {
     file: 'main.hs',
     compile: (src, bin) => ['ghc', ['-O', '-o', bin, src]],
-    run: () => ['./main'],
+    run: () => ['./main', []],
   },
   groovy: {
     file: 'main.groovy',
@@ -357,7 +357,7 @@ const LANGUAGE_SPECS = {
   ocaml: {
     file: 'main.ml',
     compile: (src, bin) => ['ocamlc', ['-o', bin, src]],
-    run: () => ['./main'],
+    run: () => ['./main', []],
     strictAs: true,
   },
   racket: {
@@ -379,49 +379,49 @@ const LANGUAGE_SPECS = {
       const linkCmd = /\b_start\b/.test(code) ? `ld "${obj}" -o "${bin}"` : `gcc -no-pie "${obj}" -o "${bin}"`;
       return ['sh', ['-c', `nasm -f elf64 "${src}" -o "${obj}" && ${linkCmd}`]];
     },
-    run: () => ['./main'],
+    run: () => ['./main', []],
     strictAs: true,
   },
   objectivec: {
     file: 'main.m',
     compile: (src, bin) => ['gcc', ['-x', 'objective-c', src, '-o', bin]],
-    run: () => ['./main'],
+    run: () => ['./main', []],
     strictAs: true,
   },
   d: {
     file: 'main.d',
     compile: (src, bin) => ['gdc', ['-O2', '-o', bin, src]],
-    run: () => ['./main'],
+    run: () => ['./main', []],
     strictAs: true,
   },
   nim: {
     file: 'main.nim',
     compile: (src, bin) => ['nim', ['c', '--nimcache:/tmp/nimcache', '-d:release', '--hints:off', `-o:${bin}`, src]],
-    run: () => ['./main'],
+    run: () => ['./main', []],
     strictAs: true,
   },
   ada: {
     file: 'main.adb',
     compile: (src, bin) => ['gnatmake', ['-o', bin, src]],
-    run: () => ['./main'],
+    run: () => ['./main', []],
     strictAs: true,
   },
   fortran: {
     file: 'main.f90',
     compile: (src, bin) => ['gfortran', ['-O2', '-o', bin, src]],
-    run: () => ['./main'],
+    run: () => ['./main', []],
     strictAs: true,
   },
   pascal: {
     file: 'main.pas',
     compile: (src, bin) => ['fpc', [`-o${bin}`, src]],
-    run: () => ['./main'],
+    run: () => ['./main', []],
     strictAs: true,
   },
   cobol: {
     file: 'main.cob',
     compile: (src, bin) => ['cobc', ['-x', '-free', '-o', bin, src]],
-    run: () => ['./main'],
+    run: () => ['./main', []],
     strictAs: true,
   },
   prolog: {
@@ -490,7 +490,7 @@ async function executeCode(language, code, stdin = '') {
       await fs.chmod(binaryPath, 0o755).catch(() => {});
     }
 
-    const [runCmd, runArgs] = spec.run(sourcePath, tmpDir, code);
+    const [runCmd, runArgs = []] = spec.run(sourcePath, tmpDir, code);
     const prlimitArgs = spec.strictAs
       ? ['--cpu=5', '--as=268435456', '--nproc=32', '--', runCmd, ...runArgs]
       : ['--cpu=5', '--nproc=64', '--', runCmd, ...runArgs];
