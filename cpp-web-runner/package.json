@@ -1,0 +1,10 @@
+{
+  "name": "codecollab-cpp-web-runner",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Standalone C++17 compile-and-run service for Hugging Face Docker Spaces",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  }
+}

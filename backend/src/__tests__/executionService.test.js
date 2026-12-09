@@ -1,3 +1,4 @@
+const http = require('http');
 const https = require('https');
 
 // Set env vars before requiring the service so ACCOUNTS is populated
@@ -12,6 +13,7 @@ process.env.JDOODLE_CLIENT_SECRET_4 = 'test_secret_4';
 
 const executionService = require('../services/executionService');
 
+jest.mock('http');
 jest.mock('https');
 
 describe('executionService JDoodle Failover', () => {
@@ -145,5 +147,167 @@ describe('executionService JDoodle Failover', () => {
     expect(result.error).not.toContain('test_secret_2');
     expect(result.error).not.toContain('test_id_1');
     expect(result.error).not.toContain('test_id_2');
+  });
+});
+
+describe('executionService C++ Web Runner (runner: "web")', () => {
+  const originalUrl = process.env.CPP_WEB_RUNNER_URL;
+  const originalSecret = process.env.CPP_WEB_RUNNER_SECRET;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    delete process.env.CPP_WEB_RUNNER_URL;
+    delete process.env.CPP_WEB_RUNNER_SECRET;
+  });
+
+  afterAll(() => {
+    if (originalUrl !== undefined) process.env.CPP_WEB_RUNNER_URL = originalUrl;
+    else delete process.env.CPP_WEB_RUNNER_URL;
+    if (originalSecret !== undefined) process.env.CPP_WEB_RUNNER_SECRET = originalSecret;
+    else delete process.env.CPP_WEB_RUNNER_SECRET;
+  });
+
+  it('Returns clean error when CPP_WEB_RUNNER_URL is not configured', async () => {
+    const result = await executionService.run({
+      language: 'cpp',
+      code: 'int main() { return 0; }',
+      runner: 'web',
+    });
+
+    expect(result.runner).toBe('web');
+    expect(result.exitCode).toBe(1);
+    expect(result.error).toContain('CPP_WEB_RUNNER_URL is missing');
+    expect(https.request).not.toHaveBeenCalled();
+    expect(http.request).not.toHaveBeenCalled();
+  });
+
+  it('Rejects non-C++ languages on web runner', async () => {
+    process.env.CPP_WEB_RUNNER_URL = 'https://runner.example.com';
+    const result = await executionService.run({
+      language: 'python',
+      code: 'print(1)',
+      runner: 'web',
+    });
+
+    expect(result.runner).toBe('web');
+    expect(result.exitCode).toBe(1);
+    expect(result.error).toContain('C++ only');
+    expect(https.request).not.toHaveBeenCalled();
+  });
+
+  it('Forwards C++ code and stdin with X-Runner-Secret header to CPP_WEB_RUNNER_URL', async () => {
+    process.env.CPP_WEB_RUNNER_URL = 'https://runner.example.com/';
+    process.env.CPP_WEB_RUNNER_SECRET = 'super_secret_token';
+
+    let capturedOpts = null;
+    let capturedBody = '';
+    https.request.mockImplementation((opts, callback) => {
+      capturedOpts = opts;
+      const res = {
+        statusCode: 200,
+        on: jest.fn((event, handler) => {
+          if (event === 'data') {
+            handler(JSON.stringify({
+              output: 'Hello 42\n',
+              error: '',
+              compilerMessage: 'warning: unused variable',
+              exitCode: 0,
+              signal: null,
+              runner: 'web',
+            }));
+          }
+          if (event === 'end') handler();
+        }),
+      };
+      callback(res);
+      return {
+        on: jest.fn(),
+        write: jest.fn((chunk) => { capturedBody += chunk; }),
+        end: jest.fn(),
+        destroy: jest.fn(),
+      };
+    });
+
+    const result = await executionService.run({
+      language: 'cpp',
+      code: '#include <iostream>\nint main(){ int x; std::cin >> x; std::cout << "Hello " << x << "\\n"; }',
+      stdin: '42',
+      runner: 'web',
+    });
+
+    expect(capturedOpts.hostname).toBe('runner.example.com');
+    expect(capturedOpts.path).toBe('/run');
+    expect(capturedOpts.headers['X-Runner-Secret']).toBe('super_secret_token');
+    expect(JSON.parse(capturedBody)).toEqual({
+      code: '#include <iostream>\nint main(){ int x; std::cin >> x; std::cout << "Hello " << x << "\\n"; }',
+      stdin: '42',
+    });
+    expect(result).toEqual({
+      output: 'Hello 42\n',
+      error: '',
+      compilerMessage: 'warning: unused variable',
+      exitCode: 0,
+      signal: null,
+      runner: 'web',
+    });
+  });
+
+  it('Returns clean error when web runner is unreachable', async () => {
+    process.env.CPP_WEB_RUNNER_URL = 'http://localhost:7860';
+    process.env.CPP_WEB_RUNNER_SECRET = 'secret';
+
+    http.request.mockImplementation(() => ({
+      on: jest.fn((event, handler) => {
+        if (event === 'error') {
+          setTimeout(() => handler(new Error('ECONNREFUSED')), 10);
+        }
+      }),
+      write: jest.fn(),
+      end: jest.fn(),
+      destroy: jest.fn(),
+    }));
+
+    const result = await executionService.run({
+      language: 'cpp',
+      code: 'int main(){}',
+      runner: 'web',
+    });
+
+    expect(result.runner).toBe('web');
+    expect(result.exitCode).toBe(1);
+    expect(result.error).toContain('unreachable');
+    expect(result.error).toContain('ECONNREFUSED');
+  });
+
+  it('Returns clean error when web runner returns HTTP 401', async () => {
+    process.env.CPP_WEB_RUNNER_URL = 'https://runner.example.com';
+    process.env.CPP_WEB_RUNNER_SECRET = 'wrong';
+
+    https.request.mockImplementation((opts, callback) => {
+      const res = {
+        statusCode: 401,
+        on: jest.fn((event, handler) => {
+          if (event === 'data') handler(JSON.stringify({ error: 'Unauthorized' }));
+          if (event === 'end') handler();
+        }),
+      };
+      callback(res);
+      return {
+        on: jest.fn(),
+        write: jest.fn(),
+        end: jest.fn(),
+        destroy: jest.fn(),
+      };
+    });
+
+    const result = await executionService.run({
+      language: 'cpp',
+      code: 'int main(){}',
+      runner: 'web',
+    });
+
+    expect(result.runner).toBe('web');
+    expect(result.exitCode).toBe(1);
+    expect(result.error).toBe('Unauthorized');
   });
 });

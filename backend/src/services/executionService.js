@@ -3,9 +3,11 @@
  * Updated with robust JDoodle API key failover.
  */
 
+const http = require('http');
 const https = require('https');
 
 const EXEC_TIMEOUT_MS = parseInt(process.env.EXEC_TIMEOUT_MS || '15000', 10);
+const WEB_RUNNER_TIMEOUT_MS = parseInt(process.env.CPP_WEB_RUNNER_TIMEOUT_MS || '40000', 10);
 
 const ACCOUNTS = [
   { id: process.env.JDOODLE_CLIENT_ID_1, secret: process.env.JDOODLE_CLIENT_SECRET_1, name: 'Account 1', exhaustedUntil: 0 },
@@ -174,10 +176,134 @@ async function executeWithAccount(account, lang, code, stdin) {
     compilerMessage: '',
     exitCode: Number.isInteger(result.exitCode) ? result.exitCode : null,
     signal: null,
+    runner: 'jdoodle',
   };
 }
 
-async function run({ language, code, stdin = '' }) {
+function webRunnerPost(endpointUrl, secret, body) {
+  return new Promise((resolve, reject) => {
+    let parsed;
+    try {
+      parsed = new URL(endpointUrl);
+    } catch {
+      return reject(new Error('Invalid CPP_WEB_RUNNER_URL'));
+    }
+
+    const transport = parsed.protocol === 'https:' ? https : http;
+    const data = JSON.stringify(body);
+    const opts = {
+      hostname: parsed.hostname,
+      port: parsed.port || (parsed.protocol === 'https:' ? 443 : 80),
+      path: `${parsed.pathname}${parsed.search}`,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Content-Length': Buffer.byteLength(data),
+        'X-Runner-Secret': secret || '',
+      },
+    };
+
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      req.destroy(new Error('Web runner request timed out'));
+      reject(new Error('Web runner request timed out'));
+    }, WEB_RUNNER_TIMEOUT_MS);
+
+    const req = transport.request(opts, (res) => {
+      let d = '';
+      res.on('data', c => d += c);
+      res.on('end', () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        try {
+          resolve({ status: res.statusCode, data: JSON.parse(d) });
+        } catch {
+          reject(new Error(`Invalid response from web runner (HTTP ${res.statusCode})`));
+        }
+      });
+    });
+
+    req.on('error', (e) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      reject(e);
+    });
+
+    req.write(data);
+    req.end();
+  });
+}
+
+async function runOnWeb({ code, stdin = '' }) {
+  const baseUrl = (process.env.CPP_WEB_RUNNER_URL || '').trim().replace(/\/+$/, '');
+  if (!baseUrl) {
+    return {
+      output: '',
+      error: 'C++ Web Runner is not configured (CPP_WEB_RUNNER_URL is missing). Use the standard Run button (JDoodle) instead.',
+      compilerMessage: '',
+      exitCode: 1,
+      signal: null,
+      runner: 'web',
+    };
+  }
+
+  const endpoint = baseUrl.endsWith('/run') ? baseUrl : `${baseUrl}/run`;
+  const secret = process.env.CPP_WEB_RUNNER_SECRET || '';
+
+  try {
+    const response = await webRunnerPost(endpoint, secret, { code, stdin });
+    const result = response.data || {};
+
+    if (response.status < 200 || response.status >= 300) {
+      return {
+        output: '',
+        error: result.error || `C++ Web Runner returned HTTP ${response.status}.`,
+        compilerMessage: result.compilerMessage || '',
+        exitCode: 1,
+        signal: null,
+        runner: 'web',
+      };
+    }
+
+    return {
+      output: typeof result.output === 'string' ? result.output : '',
+      error: typeof result.error === 'string' ? result.error : '',
+      compilerMessage: typeof result.compilerMessage === 'string' ? result.compilerMessage : '',
+      exitCode: Number.isInteger(result.exitCode) ? result.exitCode : null,
+      signal: result.signal || null,
+      runner: 'web',
+    };
+  } catch (err) {
+    return {
+      output: '',
+      error: `C++ Web Runner is unreachable (${err.message}). Use the standard Run button (JDoodle) instead.`,
+      compilerMessage: '',
+      exitCode: 1,
+      signal: null,
+      runner: 'web',
+    };
+  }
+}
+
+async function run({ language, code, stdin = '', runner = 'jdoodle' }) {
+  if (runner === 'web') {
+    if (language !== 'cpp') {
+      return {
+        output: '',
+        error: 'Run on Web currently supports C++ only.',
+        compilerMessage: '',
+        exitCode: 1,
+        signal: null,
+        runner: 'web',
+      };
+    }
+    return runOnWeb({ code, stdin });
+  }
+
   const lang = LANG_MAP[language];
   if (!lang) throw new Error(`Unsupported language: ${language}`);
 
@@ -233,7 +359,8 @@ async function run({ language, code, stdin = '' }) {
     error: userFriendlyError, 
     compilerMessage: '', 
     exitCode: null, 
-    signal: null 
+    signal: null,
+    runner: 'jdoodle',
   };
 }
 

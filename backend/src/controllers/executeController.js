@@ -17,12 +17,15 @@ const pool = require('../config/db');
 const executionService = require('../services/executionService');
 const { LANGS, normalizeLang } = require('../services/langConfig');
 
+const WEB_RUNNER_ALLOWED_EMAIL = 'coder.toji@gmail.com';
+
 const executeCode = async (req, res) => {
   const { code, stdin, roomId } = req.body;
   const rawLang = req.body.language;
   const language = normalizeLang(rawLang);
+  const runner = req.body.runner === 'web' ? 'web' : 'jdoodle';
 
-  console.log(`[Execute] lang="${rawLang}" → normalized="${language}"`);
+  console.log(`[Execute] lang="${rawLang}" → normalized="${language}" runner="${runner}"`);
 
   if (!code || !language) {
     return res.status(400).json({ error: 'code and language required' });
@@ -35,6 +38,12 @@ const executeCode = async (req, res) => {
       error: `Unsupported language: ${language}`,
       supported: Object.keys(LANGS),
     });
+  }
+  if (runner === 'web' && req.user?.email?.toLowerCase() !== WEB_RUNNER_ALLOWED_EMAIL) {
+    return res.status(403).json({ error: 'Run on Web is not enabled for this account.' });
+  }
+  if (runner === 'web' && language !== 'cpp') {
+    return res.status(400).json({ error: 'Run on Web currently supports C++ only.' });
   }
 
   // If roomId is supplied, verify that the user is an authorized editor of the room
@@ -61,6 +70,7 @@ const executeCode = async (req, res) => {
       language,
       code,
       stdin: typeof stdin === 'string' ? stdin.slice(0, 10_000) : '',
+      runner,
     });
     return res.json(result);
   } catch (err) {

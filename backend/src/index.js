@@ -502,6 +502,7 @@ io.on('connection', (socket) => {
       compilerMessage: typeof result.compilerMessage === 'string' ? result.compilerMessage.slice(0, 50_000) : '',
       exitCode: Number.isInteger(result.exitCode) ? result.exitCode : null,
       signal: result.signal || null,
+      runner: result.runner === 'web' ? 'web' : result.runner === 'jdoodle' ? 'jdoodle' : undefined,
     };
 
     io.to(roomId).emit('execution-result', safeResult);

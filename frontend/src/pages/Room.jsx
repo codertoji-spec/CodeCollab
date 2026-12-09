@@ -66,6 +66,7 @@ export default function Room({ theme }) {
   const [roomName, setRoomName] = useState('')
   const [role, setRole] = useState('viewer')
   const isEditor = role === 'editor'
+  const canUseWebRunner = user?.email?.toLowerCase() === 'coder.toji@gmail.com'
 
   const isEditorRef = useRef(isEditor)
   isEditorRef.current = isEditor
@@ -84,7 +85,7 @@ export default function Room({ theme }) {
   const [chatInput, setChatInput] = useState('')
   const [typingUsers, setTypingUsers] = useState([])
   const [output, setOutput] = useState(null)
-  const [running, setRunning] = useState(false)
+  const [runningRunner, setRunningRunner] = useState(null)
   const [stdin, setStdin] = useState('')
   const [chatOpen, setChatOpen] = useState(() => window.matchMedia('(min-width: 768px)').matches)
   const [copied, setCopied] = useState('')
@@ -415,7 +416,7 @@ export default function Room({ theme }) {
 
     socket.on('execution-result', (result) => {
       setOutput(result)
-      setRunning(false)
+      setRunningRunner(null)
     })
 
     socket.on('cursor-update', ({ socketId, username: cursorUser, position, selection }) => {
@@ -533,22 +534,29 @@ export default function Room({ theme }) {
   }
 
   // ── Run code ──────────────────────────────────────────────────────────────
-  const runCode = async () => {
-    if (!isEditor || running) return
+  const runCode = async (runner = 'jdoodle') => {
+    if (!isEditor || runningRunner) return
+    if (runner === 'web' && (!canUseWebRunner || language !== 'cpp')) return
     const code = getCode()
-    setRunning(true)
+    setRunningRunner(runner)
     setOutput(null)
     try {
-      const res = await axios.post(`${API}/execute/run`, { code, language, stdin, roomId }, { headers: authHeader() })
-      const result = res.data
+      const res = await axios.post(`${API}/execute/run`, { code, language, stdin, roomId, runner }, { headers: authHeader() })
+      const result = { ...res.data, runner: res.data.runner || runner }
       setOutput(result)
       socketRef.current?.emit('execution-result', { roomId, result })
     } catch (err) {
-      const result = { output: '', error: err.response?.data?.error || err.message || 'Execution failed', exitCode: 1 }
+      const result = {
+        output: '',
+        error: err.response?.data?.error || err.message || 'Execution failed',
+        compilerMessage: '',
+        exitCode: 1,
+        runner,
+      }
       setOutput(result)
       socketRef.current?.emit('execution-result', { roomId, result })
     } finally {
-      setRunning(false)
+      setRunningRunner(null)
     }
   }
 
@@ -683,17 +691,32 @@ export default function Room({ theme }) {
           </div>
 
 
-          {/* Run button */}
+          {/* Run buttons */}
           {isEditor && (
-            <button
-              onClick={runCode}
-              disabled={running}
-              className="flex items-center gap-1.5 bg-accent-green hover:bg-emerald-300 disabled:opacity-60 text-white text-xs font-medium px-3 py-1.5 rounded-md transition-all"
-            >
-              {running
-                ? <><span className="w-3 h-3 border border-white border-t-transparent rounded-full animate-spin" /> Running…</>
-                : <>▶ Run</>}
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                onClick={() => runCode('jdoodle')}
+                disabled={Boolean(runningRunner)}
+                title="Run code using JDoodle"
+                className="flex items-center gap-1.5 bg-accent-green hover:bg-emerald-300 disabled:opacity-60 text-white text-xs font-medium px-3 py-1.5 rounded-md transition-all"
+              >
+                {runningRunner === 'jdoodle'
+                  ? <><span className="w-3 h-3 border border-white border-t-transparent rounded-full animate-spin" /> Running…</>
+                  : <>▶ Run</>}
+              </button>
+              {canUseWebRunner && (
+                <button
+                  onClick={() => runCode('web')}
+                  disabled={Boolean(runningRunner) || language !== 'cpp'}
+                  title={language !== 'cpp' ? 'Run on Web supports C++ only' : 'Compile and run C++ on self-hosted web runner'}
+                  className="flex items-center gap-1.5 bg-sky-600 hover:bg-sky-500 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-medium px-3 py-1.5 rounded-md transition-all"
+                >
+                  {runningRunner === 'web'
+                    ? <><span className="w-3 h-3 border border-white border-t-transparent rounded-full animate-spin" /> Running on Web…</>
+                    : <>Run on Web</>}
+                </button>
+              )}
+            </div>
           )}
 
           {/* Copy */}
@@ -787,7 +810,18 @@ export default function Room({ theme }) {
           {output && (
             <div className="border-t border-dark-600 bg-dark-800 flex-shrink-0" style={{ maxHeight: '200px', overflow: 'auto' }}>
               <div className="flex items-center justify-between px-4 py-2 border-b border-dark-700">
-                <span className="text-xs font-medium text-slate-400 uppercase tracking-wide">Output</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-medium text-slate-400 uppercase tracking-wide">Output</span>
+                  <span
+                    className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${
+                      output.runner === 'web'
+                        ? 'bg-sky-500/10 border-sky-500/30 text-sky-300'
+                        : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                    }`}
+                  >
+                    {output.runner === 'web' ? 'Runner: Web (C++17)' : 'Runner: JDoodle'}
+                  </span>
+                </div>
                 <div className="flex items-center gap-3">
                   <span className={`text-xs ${output.exitCode === 0 ? 'text-accent-green' : 'text-accent-red'}`}>
                     {output.exitCode == null ? 'Exit code unavailable' : `Exit: ${output.exitCode}`}
