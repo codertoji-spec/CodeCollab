@@ -22,6 +22,14 @@ const CURSOR_COLORS = [
   '#6366f1', '#10b981', '#f59e0b', '#ef4444',
   '#06b6d4', '#ec4899', '#8b5cf6', '#f97316',
 ]
+const WEB_RUNNER_LANGS = new Set([
+  'cpp', 'c', 'javascript', 'typescript', 'coffeescript',
+  'python', 'java', 'csharp', 'go', 'rust', 'ruby', 'php',
+  'bash', 'perl', 'lua', 'tcl', 'r', 'haskell', 'groovy',
+  'clojure', 'elixir', 'erlang', 'ocaml', 'racket', 'scheme',
+  'lisp', 'nasm', 'objectivec', 'd', 'nim', 'ada', 'fortran',
+  'pascal', 'cobol', 'prolog', 'sql', 'brainfuck',
+])
 const authHeader = () => ({ Authorization: `Bearer ${localStorage.getItem('cc_token')}` })
 
 // ─── Cursor CSS helpers ────────────────────────────────────────────────────────
@@ -536,7 +544,7 @@ export default function Room({ theme }) {
   // ── Run code ──────────────────────────────────────────────────────────────
   const runCode = async (runner = 'jdoodle') => {
     if (!isEditor || runningRunner) return
-    if (runner === 'web' && (!canUseWebRunner || language !== 'cpp')) return
+    if (runner === 'web' && (!canUseWebRunner || !WEB_RUNNER_LANGS.has(language))) return
     const code = getCode()
     setRunningRunner(runner)
     setOutput(null)
@@ -707,8 +715,8 @@ export default function Room({ theme }) {
               {canUseWebRunner && (
                 <button
                   onClick={() => runCode('web')}
-                  disabled={Boolean(runningRunner) || language !== 'cpp'}
-                  title={language !== 'cpp' ? 'Run on Web supports C++ only' : 'Compile and run C++ on self-hosted web runner'}
+                  disabled={Boolean(runningRunner) || !WEB_RUNNER_LANGS.has(language)}
+                  title={!WEB_RUNNER_LANGS.has(language) ? `Run on Web does not support ${getLangDisplay(language)} — use ▶ Run (JDoodle)` : `Compile and run ${getLangDisplay(language)} on self-hosted web runner`}
                   className="flex items-center gap-1.5 bg-sky-600 hover:bg-sky-500 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-medium px-3 py-1.5 rounded-md transition-all"
                 >
                   {runningRunner === 'web'
@@ -819,7 +827,7 @@ export default function Room({ theme }) {
                         : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
                     }`}
                   >
-                    {output.runner === 'web' ? 'Runner: Web (C++17)' : 'Runner: JDoodle'}
+                    {output.runner === 'web' ? 'Runner: Web' : 'Runner: JDoodle'}
                   </span>
                 </div>
                 <div className="flex items-center gap-3">

@@ -14,6 +14,7 @@ const MAX_OUTPUT_BYTES = 256 * 1024;
 const MAX_BODY_BYTES = 256 * 1024;
 const NOBODY_UID = 65534;
 const NOBODY_GID = 65534;
+const BASE_PATH = '/usr/local/bin:/usr/bin:/bin';
 
 function sendJson(res, statusCode, payload) {
   const body = JSON.stringify(payload);
@@ -154,49 +155,358 @@ function runProcess(cmd, args, options) {
   });
 }
 
-async function executeCpp(code, stdin = '') {
-  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'cpp-run-'));
-  try {
-    await fs.chmod(tmpDir, 0o755);
-    const sourcePath = path.join(tmpDir, 'main.cpp');
-    const binaryPath = path.join(tmpDir, 'main');
-    await fs.writeFile(sourcePath, code, 'utf8');
+function runBrainfuck(code, stdin = '') {
+  const tape = new Uint8Array(30000);
+  const jumps = new Map();
+  const stack = [];
+  const ops = [];
 
-    const compileResult = await runProcess(
-      'g++',
-      ['-std=c++17', '-O2', '-o', binaryPath, sourcePath],
-      {
-        cwd: tmpDir,
-        timeoutMs: COMPILE_TIMEOUT_MS,
-        env: { PATH: '/usr/local/bin:/usr/bin:/bin' },
+  for (let i = 0; i < code.length; i++) {
+    const ch = code[i];
+    if ('><+-.,[]'.includes(ch)) ops.push(ch);
+  }
+
+  for (let i = 0; i < ops.length; i++) {
+    if (ops[i] === '[') {
+      stack.push(i);
+    } else if (ops[i] === ']') {
+      if (stack.length === 0) {
+        return { output: '', error: '', compilerMessage: 'Unmatched ] in Brainfuck code', exitCode: 1, signal: null, runner: 'web' };
       }
-    );
+      const open = stack.pop();
+      jumps.set(open, i);
+      jumps.set(i, open);
+    }
+  }
+  if (stack.length > 0) {
+    return { output: '', error: '', compilerMessage: 'Unmatched [ in Brainfuck code', exitCode: 1, signal: null, runner: 'web' };
+  }
 
-    if (compileResult.timedOut || compileResult.exitCode !== 0) {
+  let ptr = 0;
+  let inPtr = 0;
+  let steps = 0;
+  const maxSteps = 10_000_000;
+  const deadline = Date.now() + RUN_TIMEOUT_MS;
+  const out = [];
+
+  for (let pc = 0; pc < ops.length; pc++) {
+    if (++steps > maxSteps || (steps % 10000 === 0 && Date.now() > deadline)) {
       return {
-        output: '',
-        error: compileResult.timedOut ? 'Compilation timed out (30s limit)' : '',
-        compilerMessage: compileResult.stderr || compileResult.stdout || 'Compilation failed',
-        exitCode: compileResult.exitCode ?? 1,
-        signal: compileResult.signal,
+        output: Buffer.from(out).toString('utf8'),
+        error: 'Execution timed out (Brainfuck step/time limit)',
+        compilerMessage: '',
+        exitCode: 1,
+        signal: 'SIGKILL',
         runner: 'web',
       };
     }
 
-    await fs.chmod(binaryPath, 0o755);
+    switch (ops[pc]) {
+      case '>': ptr = (ptr + 1) % tape.length; break;
+      case '<': ptr = (ptr - 1 + tape.length) % tape.length; break;
+      case '+': tape[ptr] = (tape[ptr] + 1) & 0xff; break;
+      case '-': tape[ptr] = (tape[ptr] - 1) & 0xff; break;
+      case '.':
+        out.push(tape[ptr]);
+        if (out.length >= MAX_OUTPUT_BYTES) {
+          return {
+            output: Buffer.from(out).toString('utf8') + '\n[Output truncated at 256 KB]',
+            error: '',
+            compilerMessage: '',
+            exitCode: 0,
+            signal: null,
+            runner: 'web',
+          };
+        }
+        break;
+      case ',':
+        tape[ptr] = inPtr < stdin.length ? stdin.charCodeAt(inPtr++) & 0xff : 0;
+        break;
+      case '[':
+        if (tape[ptr] === 0) pc = jumps.get(pc);
+        break;
+      case ']':
+        if (tape[ptr] !== 0) pc = jumps.get(pc);
+        break;
+    }
+  }
 
-    const runResult = await runProcess(
-      'prlimit',
-      ['--cpu=5', '--as=268435456', '--nproc=32', '--', './main'],
-      {
+  return {
+    output: Buffer.from(out).toString('utf8'),
+    error: '',
+    compilerMessage: '',
+    exitCode: 0,
+    signal: null,
+    runner: 'web',
+  };
+}
+
+function getJavaClassName(code) {
+  const match = code.match(/\bpublic\s+class\s+([A-Za-z_][A-Za-z0-9_]*)/);
+  return match ? match[1] : 'Main';
+}
+
+const LANGUAGE_SPECS = {
+  cpp: {
+    file: 'main.cpp',
+    compile: (src, bin) => ['g++', ['-std=c++17', '-O2', '-o', bin, src]],
+    run: () => ['./main'],
+    strictAs: true,
+  },
+  c: {
+    file: 'main.c',
+    compile: (src, bin) => ['gcc', ['-O2', '-o', bin, src, '-lm']],
+    run: () => ['./main'],
+    strictAs: true,
+  },
+  javascript: {
+    file: 'main.js',
+    run: (src) => ['node', ['--max-old-space-size=128', src]],
+  },
+  typescript: {
+    file: 'main.ts',
+    compile: (src, _bin, dir) => ['tsc', ['--target', 'ES2022', '--module', 'commonjs', '--outDir', dir, src]],
+    run: (_src, dir) => ['node', ['--max-old-space-size=128', path.join(dir, 'main.js')]],
+  },
+  coffeescript: {
+    file: 'main.coffee',
+    compile: (src) => ['coffee', ['-c', src]],
+    run: (_src, dir) => ['node', ['--max-old-space-size=128', path.join(dir, 'main.js')]],
+  },
+  python: {
+    file: 'main.py',
+    run: (src) => ['python3', ['-u', src]],
+    strictAs: true,
+  },
+  java: {
+    file: (code) => `${getJavaClassName(code)}.java`,
+    compile: (src) => ['javac', [src]],
+    run: (_src, _dir, code) => ['java', ['-Xmx128m', getJavaClassName(code)]],
+  },
+  csharp: {
+    file: 'main.cs',
+    compile: (src, _bin, dir) => ['mcs', [`-out:${path.join(dir, 'main.exe')}`, src]],
+    run: (_src, dir) => ['mono', [path.join(dir, 'main.exe')]],
+  },
+  go: {
+    file: 'main.go',
+    compile: (src, bin) => ['go', ['build', '-o', bin, src]],
+    run: () => ['./main'],
+  },
+  rust: {
+    file: 'main.rs',
+    compile: (src, bin) => ['rustc', ['-O', '-o', bin, src]],
+    run: () => ['./main'],
+    strictAs: true,
+  },
+  ruby: {
+    file: 'main.rb',
+    run: (src) => ['ruby', [src]],
+    strictAs: true,
+  },
+  php: {
+    file: 'main.php',
+    run: (src) => ['php', [src]],
+    strictAs: true,
+  },
+  bash: {
+    file: 'main.sh',
+    run: (src) => ['bash', [src]],
+    strictAs: true,
+  },
+  perl: {
+    file: 'main.pl',
+    run: (src) => ['perl', [src]],
+    strictAs: true,
+  },
+  lua: {
+    file: 'main.lua',
+    run: (src) => ['lua5.4', [src]],
+    strictAs: true,
+  },
+  tcl: {
+    file: 'main.tcl',
+    run: (src) => ['tclsh', [src]],
+    strictAs: true,
+  },
+  r: {
+    file: 'main.R',
+    run: (src) => ['Rscript', [src]],
+  },
+  haskell: {
+    file: 'main.hs',
+    compile: (src, bin) => ['ghc', ['-O', '-o', bin, src]],
+    run: () => ['./main'],
+  },
+  groovy: {
+    file: 'main.groovy',
+    run: (src) => ['groovy', [src]],
+  },
+  clojure: {
+    file: 'main.clj',
+    run: (src) => ['clojure', ['-M', src]],
+  },
+  elixir: {
+    file: 'main.exs',
+    run: (src) => ['elixir', [src]],
+  },
+  erlang: {
+    file: 'main.erl',
+    run: (src) => ['escript', [src]],
+  },
+  ocaml: {
+    file: 'main.ml',
+    compile: (src, bin) => ['ocamlc', ['-o', bin, src]],
+    run: () => ['./main'],
+    strictAs: true,
+  },
+  racket: {
+    file: 'main.rkt',
+    run: (src) => ['racket', [src]],
+  },
+  scheme: {
+    file: 'main.scm',
+    run: (src) => ['guile', ['--no-auto-compile', src]],
+  },
+  lisp: {
+    file: 'main.lisp',
+    run: (src) => ['sbcl', ['--script', src]],
+  },
+  nasm: {
+    file: 'main.asm',
+    compile: (src, bin, dir, code) => {
+      const obj = path.join(dir, 'main.o');
+      const linkCmd = /\b_start\b/.test(code) ? `ld "${obj}" -o "${bin}"` : `gcc -no-pie "${obj}" -o "${bin}"`;
+      return ['sh', ['-c', `nasm -f elf64 "${src}" -o "${obj}" && ${linkCmd}`]];
+    },
+    run: () => ['./main'],
+    strictAs: true,
+  },
+  objectivec: {
+    file: 'main.m',
+    compile: (src, bin) => ['gcc', ['-x', 'objective-c', src, '-o', bin]],
+    run: () => ['./main'],
+    strictAs: true,
+  },
+  d: {
+    file: 'main.d',
+    compile: (src, bin) => ['gdc', ['-O2', '-o', bin, src]],
+    run: () => ['./main'],
+    strictAs: true,
+  },
+  nim: {
+    file: 'main.nim',
+    compile: (src, bin) => ['nim', ['c', '--nimcache:/tmp/nimcache', '-d:release', '--hints:off', `-o:${bin}`, src]],
+    run: () => ['./main'],
+    strictAs: true,
+  },
+  ada: {
+    file: 'main.adb',
+    compile: (src, bin) => ['gnatmake', ['-o', bin, src]],
+    run: () => ['./main'],
+    strictAs: true,
+  },
+  fortran: {
+    file: 'main.f90',
+    compile: (src, bin) => ['gfortran', ['-O2', '-o', bin, src]],
+    run: () => ['./main'],
+    strictAs: true,
+  },
+  pascal: {
+    file: 'main.pas',
+    compile: (src, bin) => ['fpc', [`-o${bin}`, src]],
+    run: () => ['./main'],
+    strictAs: true,
+  },
+  cobol: {
+    file: 'main.cob',
+    compile: (src, bin) => ['cobc', ['-x', '-free', '-o', bin, src]],
+    run: () => ['./main'],
+    strictAs: true,
+  },
+  prolog: {
+    file: 'main.pl',
+    run: (src) => ['swipl', ['-q', '-f', src, '-t', 'halt']],
+    strictAs: true,
+  },
+  sql: {
+    file: 'main.sql',
+    run: (src) => ['sh', ['-c', `sqlite3 :memory: < "${src}"`]],
+    strictAs: true,
+  },
+};
+
+const SUPPORTED_LANGUAGES = [...Object.keys(LANGUAGE_SPECS), 'brainfuck'];
+
+async function executeCode(language, code, stdin = '') {
+  if (language === 'brainfuck') {
+    return runBrainfuck(code, stdin);
+  }
+
+  const spec = LANGUAGE_SPECS[language];
+  if (!spec) {
+    return {
+      output: '',
+      error: `Unsupported language on Web Runner: ${language}`,
+      compilerMessage: '',
+      exitCode: 1,
+      signal: null,
+      runner: 'web',
+    };
+  }
+
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'web-run-'));
+  try {
+    await fs.chmod(tmpDir, 0o755);
+    const fileName = typeof spec.file === 'function' ? spec.file(code) : spec.file;
+    const sourcePath = path.join(tmpDir, fileName);
+    const binaryPath = path.join(tmpDir, 'main');
+    await fs.writeFile(sourcePath, code, 'utf8');
+
+    let compileStderr = '';
+    if (spec.compile) {
+      const [compCmd, compArgs] = spec.compile(sourcePath, binaryPath, tmpDir, code);
+      const compileResult = await runProcess(compCmd, compArgs, {
         cwd: tmpDir,
-        timeoutMs: RUN_TIMEOUT_MS,
-        stdinData: typeof stdin === 'string' ? stdin : '',
-        uid: NOBODY_UID,
-        gid: NOBODY_GID,
-        env: { PATH: '/usr/bin:/bin' },
+        timeoutMs: COMPILE_TIMEOUT_MS,
+        env: {
+          PATH: BASE_PATH,
+          HOME: '/tmp',
+          GOCACHE: '/tmp/go-cache',
+        },
+      });
+
+      if (compileResult.timedOut || compileResult.exitCode !== 0) {
+        return {
+          output: '',
+          error: compileResult.timedOut ? 'Compilation timed out (30s limit)' : '',
+          compilerMessage: compileResult.stderr || compileResult.stdout || 'Compilation failed',
+          exitCode: compileResult.exitCode ?? 1,
+          signal: compileResult.signal,
+          runner: 'web',
+        };
       }
-    );
+      compileStderr = compileResult.stderr;
+      await fs.chmod(binaryPath, 0o755).catch(() => {});
+    }
+
+    const [runCmd, runArgs] = spec.run(sourcePath, tmpDir, code);
+    const prlimitArgs = spec.strictAs
+      ? ['--cpu=5', '--as=268435456', '--nproc=32', '--', runCmd, ...runArgs]
+      : ['--cpu=5', '--nproc=64', '--', runCmd, ...runArgs];
+
+    const runResult = await runProcess('prlimit', prlimitArgs, {
+      cwd: tmpDir,
+      timeoutMs: RUN_TIMEOUT_MS,
+      stdinData: typeof stdin === 'string' ? stdin : '',
+      uid: NOBODY_UID,
+      gid: NOBODY_GID,
+      env: {
+        PATH: BASE_PATH,
+        HOME: '/tmp',
+        JAVA_TOOL_OPTIONS: '-Xmx128m',
+      },
+    });
 
     let errorText = runResult.stderr;
     if (runResult.timedOut) {
@@ -208,7 +518,7 @@ async function executeCpp(code, stdin = '') {
     return {
       output: runResult.stdout,
       error: errorText,
-      compilerMessage: compileResult.stderr,
+      compilerMessage: compileStderr,
       exitCode: runResult.exitCode,
       signal: runResult.signal,
       runner: 'web',
@@ -222,7 +532,12 @@ const server = http.createServer(async (req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
 
   if (req.method === 'GET' && urlPath === '/health') {
-    return sendJson(res, 200, { status: 'ok', runner: 'web' });
+    return sendJson(res, 200, {
+      status: 'ok',
+      runner: 'web',
+      languages: SUPPORTED_LANGUAGES,
+      count: SUPPORTED_LANGUAGES.length,
+    });
   }
 
   if (req.method === 'POST' && urlPath === '/run') {
@@ -236,8 +551,14 @@ const server = http.createServer(async (req, res) => {
 
     try {
       const body = await readJsonBody(req);
-      const { code, stdin = '' } = body || {};
+      const { language = 'cpp', code, stdin = '' } = body || {};
 
+      if (typeof language !== 'string' || !SUPPORTED_LANGUAGES.includes(language)) {
+        return sendJson(res, 400, {
+          error: `Unsupported language on Web Runner: ${language}`,
+          supported: SUPPORTED_LANGUAGES,
+        });
+      }
       if (typeof code !== 'string' || !code.trim() || code.length > 100_000) {
         return sendJson(res, 400, { error: 'code must be a non-empty string up to 100000 chars' });
       }
@@ -245,7 +566,7 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 400, { error: 'stdin must be a string up to 65536 chars' });
       }
 
-      const result = await executeCpp(code, stdin);
+      const result = await executeCode(language, code, stdin);
       return sendJson(res, 200, result);
     } catch (err) {
       return sendJson(res, err.statusCode || 500, { error: err.message || 'Execution failed' });
@@ -256,5 +577,5 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`[cpp-web-runner] Listening on port ${PORT}`);
+  console.log(`[cpp-web-runner] Listening on port ${PORT} (${SUPPORTED_LANGUAGES.length} languages)`);
 });

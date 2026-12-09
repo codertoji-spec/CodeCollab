@@ -42,8 +42,8 @@ const executeCode = async (req, res) => {
   if (runner === 'web' && req.user?.email?.toLowerCase() !== WEB_RUNNER_ALLOWED_EMAIL) {
     return res.status(403).json({ error: 'Run on Web is not enabled for this account.' });
   }
-  if (runner === 'web' && language !== 'cpp') {
-    return res.status(400).json({ error: 'Run on Web currently supports C++ only.' });
+  if (runner === 'web' && !executionService.WEB_RUNNER_LANGS.has(language)) {
+    return res.status(400).json({ error: `Run on Web does not support ${language} yet. Use Run (JDoodle) instead.` });
   }
 
   // If roomId is supplied, verify that the user is an authorized editor of the room

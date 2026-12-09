@@ -181,17 +181,17 @@ describe('executionService C++ Web Runner (runner: "web")', () => {
     expect(http.request).not.toHaveBeenCalled();
   });
 
-  it('Rejects non-C++ languages on web runner', async () => {
+  it('Rejects unsupported languages on web runner', async () => {
     process.env.CPP_WEB_RUNNER_URL = 'https://runner.example.com';
     const result = await executionService.run({
-      language: 'python',
-      code: 'print(1)',
+      language: 'lolcode',
+      code: 'HAI 1.2\nKTHXBYE',
       runner: 'web',
     });
 
     expect(result.runner).toBe('web');
     expect(result.exitCode).toBe(1);
-    expect(result.error).toContain('C++ only');
+    expect(result.error).toContain('does not support lolcode yet');
     expect(https.request).not.toHaveBeenCalled();
   });
 
@@ -239,6 +239,7 @@ describe('executionService C++ Web Runner (runner: "web")', () => {
     expect(capturedOpts.path).toBe('/run');
     expect(capturedOpts.headers['X-Runner-Secret']).toBe('super_secret_token');
     expect(JSON.parse(capturedBody)).toEqual({
+      language: 'cpp',
       code: '#include <iostream>\nint main(){ int x; std::cin >> x; std::cout << "Hello " << x << "\\n"; }',
       stdin: '42',
     });

@@ -238,12 +238,21 @@ function webRunnerPost(endpointUrl, secret, body) {
   });
 }
 
-async function runOnWeb({ code, stdin = '' }) {
+const WEB_RUNNER_LANGS = new Set([
+  'cpp', 'c', 'javascript', 'typescript', 'coffeescript',
+  'python', 'java', 'csharp', 'go', 'rust', 'ruby', 'php',
+  'bash', 'perl', 'lua', 'tcl', 'r', 'haskell', 'groovy',
+  'clojure', 'elixir', 'erlang', 'ocaml', 'racket', 'scheme',
+  'lisp', 'nasm', 'objectivec', 'd', 'nim', 'ada', 'fortran',
+  'pascal', 'cobol', 'prolog', 'sql', 'brainfuck',
+]);
+
+async function runOnWeb({ language = 'cpp', code, stdin = '' }) {
   const baseUrl = (process.env.CPP_WEB_RUNNER_URL || '').trim().replace(/\/+$/, '');
   if (!baseUrl) {
     return {
       output: '',
-      error: 'C++ Web Runner is not configured (CPP_WEB_RUNNER_URL is missing). Use the standard Run button (JDoodle) instead.',
+      error: 'Web Runner is not configured (CPP_WEB_RUNNER_URL is missing). Use the standard Run button (JDoodle) instead.',
       compilerMessage: '',
       exitCode: 1,
       signal: null,
@@ -255,13 +264,13 @@ async function runOnWeb({ code, stdin = '' }) {
   const secret = process.env.CPP_WEB_RUNNER_SECRET || '';
 
   try {
-    const response = await webRunnerPost(endpoint, secret, { code, stdin });
+    const response = await webRunnerPost(endpoint, secret, { language, code, stdin });
     const result = response.data || {};
 
     if (response.status < 200 || response.status >= 300) {
       return {
         output: '',
-        error: result.error || `C++ Web Runner returned HTTP ${response.status}.`,
+        error: result.error || `Web Runner returned HTTP ${response.status}.`,
         compilerMessage: result.compilerMessage || '',
         exitCode: 1,
         signal: null,
@@ -280,7 +289,7 @@ async function runOnWeb({ code, stdin = '' }) {
   } catch (err) {
     return {
       output: '',
-      error: `C++ Web Runner is unreachable (${err.message}). Use the standard Run button (JDoodle) instead.`,
+      error: `Web Runner is unreachable (${err.message}). Use the standard Run button (JDoodle) instead.`,
       compilerMessage: '',
       exitCode: 1,
       signal: null,
@@ -291,17 +300,17 @@ async function runOnWeb({ code, stdin = '' }) {
 
 async function run({ language, code, stdin = '', runner = 'jdoodle' }) {
   if (runner === 'web') {
-    if (language !== 'cpp') {
+    if (!WEB_RUNNER_LANGS.has(language)) {
       return {
         output: '',
-        error: 'Run on Web currently supports C++ only.',
+        error: `Run on Web does not support ${language} yet. Use the standard Run button (JDoodle) instead.`,
         compilerMessage: '',
         exitCode: 1,
         signal: null,
         runner: 'web',
       };
     }
-    return runOnWeb({ code, stdin });
+    return runOnWeb({ language, code, stdin });
   }
 
   const lang = LANG_MAP[language];
@@ -364,4 +373,4 @@ async function run({ language, code, stdin = '', runner = 'jdoodle' }) {
   };
 }
 
-module.exports = { run, _ACCOUNTS: ACCOUNTS };
+module.exports = { run, _ACCOUNTS: ACCOUNTS, WEB_RUNNER_LANGS };
