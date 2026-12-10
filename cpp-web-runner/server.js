@@ -4,12 +4,14 @@ const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
+const { WebSocketServer } = require('ws');
 
 const PORT = parseInt(process.env.PORT || '7860', 10);
 const RUNNER_SECRET = process.env.RUNNER_SECRET || '';
 
 const COMPILE_TIMEOUT_MS = 30_000;
 const RUN_TIMEOUT_MS = 5_000;
+const INTERACTIVE_TIMEOUT_MS = 30_000;
 const MAX_OUTPUT_BYTES = 256 * 1024;
 const MAX_BODY_BYTES = 256 * 1024;
 const NOBODY_UID = 65534;
@@ -23,6 +25,12 @@ function sendJson(res, statusCode, payload) {
     'Content-Length': Buffer.byteLength(body),
   });
   res.end(body);
+}
+
+function sendWs(ws, payload) {
+  if (ws.readyState === ws.OPEN) {
+    ws.send(JSON.stringify(payload));
+  }
 }
 
 function verifySecret(headerValue) {
@@ -252,12 +260,14 @@ const LANGUAGE_SPECS = {
     compile: (src, bin) => ['g++', ['-std=c++17', '-O2', '-o', bin, src]],
     run: () => ['./main', []],
     strictAs: true,
+    unbuffered: true,
   },
   c: {
     file: 'main.c',
     compile: (src, bin) => ['gcc', ['-O2', '-o', bin, src, '-lm']],
     run: () => ['./main', []],
     strictAs: true,
+    unbuffered: true,
   },
   javascript: {
     file: 'main.js',
@@ -298,16 +308,19 @@ const LANGUAGE_SPECS = {
     compile: (src, bin) => ['rustc', ['-O', '-o', bin, src]],
     run: () => ['./main', []],
     strictAs: true,
+    unbuffered: true,
   },
   ruby: {
     file: 'main.rb',
     run: (src) => ['ruby', [src]],
     strictAs: true,
+    unbuffered: true,
   },
   php: {
     file: 'main.php',
     run: (src) => ['php', [src]],
     strictAs: true,
+    unbuffered: true,
   },
   bash: {
     file: 'main.sh',
@@ -318,16 +331,19 @@ const LANGUAGE_SPECS = {
     file: 'main.pl',
     run: (src) => ['perl', [src]],
     strictAs: true,
+    unbuffered: true,
   },
   lua: {
     file: 'main.lua',
     run: (src) => ['lua5.4', [src]],
     strictAs: true,
+    unbuffered: true,
   },
   tcl: {
     file: 'main.tcl',
     run: (src) => ['tclsh', [src]],
     strictAs: true,
+    unbuffered: true,
   },
   r: {
     file: 'main.R',
@@ -359,6 +375,7 @@ const LANGUAGE_SPECS = {
     compile: (src, bin) => ['ocamlc', ['-o', bin, src]],
     run: () => ['./main', []],
     strictAs: true,
+    unbuffered: true,
   },
   racket: {
     file: 'main.rkt',
@@ -381,53 +398,62 @@ const LANGUAGE_SPECS = {
     },
     run: () => ['./main', []],
     strictAs: true,
+    unbuffered: true,
   },
   objectivec: {
     file: 'main.m',
     compile: (src, bin) => ['gcc', ['-x', 'objective-c', src, '-o', bin]],
     run: () => ['./main', []],
     strictAs: true,
+    unbuffered: true,
   },
   d: {
     file: 'main.d',
     compile: (src, bin) => ['gdc', ['-O2', '-o', bin, src]],
     run: () => ['./main', []],
     strictAs: true,
+    unbuffered: true,
   },
   nim: {
     file: 'main.nim',
     compile: (src, bin) => ['nim', ['c', '--nimcache:/tmp/nimcache', '-d:release', '--hints:off', `-o:${bin}`, src]],
     run: () => ['./main', []],
     strictAs: true,
+    unbuffered: true,
   },
   ada: {
     file: 'main.adb',
     compile: (src, bin) => ['gnatmake', ['-o', bin, src]],
     run: () => ['./main', []],
     strictAs: true,
+    unbuffered: true,
   },
   fortran: {
     file: 'main.f90',
     compile: (src, bin) => ['gfortran', ['-O2', '-o', bin, src]],
     run: () => ['./main', []],
     strictAs: true,
+    unbuffered: true,
   },
   pascal: {
     file: 'main.pas',
     compile: (src, bin) => ['fpc', [`-o${bin}`, src]],
     run: () => ['./main', []],
     strictAs: true,
+    unbuffered: true,
   },
   cobol: {
     file: 'main.cob',
     compile: (src, bin) => ['cobc', ['-x', '-free', '-o', bin, src]],
     run: () => ['./main', []],
     strictAs: true,
+    unbuffered: true,
   },
   prolog: {
     file: 'main.pl',
     run: (src) => ['swipl', ['-q', '-f', src, '-t', 'halt']],
     strictAs: true,
+    unbuffered: true,
   },
   sql: {
     file: 'main.sql',
@@ -437,6 +463,13 @@ const LANGUAGE_SPECS = {
 };
 
 const SUPPORTED_LANGUAGES = [...Object.keys(LANGUAGE_SPECS), 'brainfuck'];
+
+function buildPrlimitArgs(spec, runCmd, runArgs) {
+  const execParts = spec.unbuffered ? ['stdbuf', '-o0', runCmd, ...runArgs] : [runCmd, ...runArgs];
+  return spec.strictAs
+    ? ['--cpu=5', '--as=268435456', '--nproc=32', '--', ...execParts]
+    : ['--cpu=5', '--nproc=64', '--', ...execParts];
+}
 
 async function executeCode(language, code, stdin = '') {
   if (language === 'brainfuck') {
@@ -491,9 +524,7 @@ async function executeCode(language, code, stdin = '') {
     }
 
     const [runCmd, runArgs = []] = spec.run(sourcePath, tmpDir, code);
-    const prlimitArgs = spec.strictAs
-      ? ['--cpu=5', '--as=268435456', '--nproc=32', '--', runCmd, ...runArgs]
-      : ['--cpu=5', '--nproc=64', '--', runCmd, ...runArgs];
+    const prlimitArgs = buildPrlimitArgs(spec, runCmd, runArgs);
 
     const runResult = await runProcess('prlimit', prlimitArgs, {
       cwd: tmpDir,
@@ -525,6 +556,176 @@ async function executeCode(language, code, stdin = '') {
     };
   } finally {
     await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+async function runInteractiveSession(ws, { language = 'cpp', code, stdin = '' }) {
+  if (language === 'brainfuck') {
+    const res = runBrainfuck(code, stdin);
+    if (res.compilerMessage) sendWs(ws, { type: 'compiled', compilerMessage: res.compilerMessage, exitCode: res.exitCode });
+    if (res.output) sendWs(ws, { type: 'stdout', data: res.output });
+    if (res.error) sendWs(ws, { type: 'stderr', data: res.error });
+    sendWs(ws, { type: 'exit', exitCode: res.exitCode, signal: res.signal });
+    ws.close();
+    return;
+  }
+
+  const spec = LANGUAGE_SPECS[language];
+  if (!spec) {
+    sendWs(ws, { type: 'error', error: `Unsupported language on Web Runner: ${language}` });
+    ws.close();
+    return;
+  }
+
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'web-ws-'));
+  let child = null;
+  let timer = null;
+
+  const cleanup = async () => {
+    if (timer) clearTimeout(timer);
+    if (child && !child.killed) {
+      try { child.kill('SIGKILL'); } catch {}
+    }
+    await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+  };
+
+  try {
+    await fs.chmod(tmpDir, 0o755);
+    const fileName = typeof spec.file === 'function' ? spec.file(code) : spec.file;
+    const sourcePath = path.join(tmpDir, fileName);
+    const binaryPath = path.join(tmpDir, 'main');
+    await fs.writeFile(sourcePath, code, 'utf8');
+
+    if (spec.compile) {
+      sendWs(ws, { type: 'status', phase: 'compiling' });
+      const [compCmd, compArgs] = spec.compile(sourcePath, binaryPath, tmpDir, code);
+      const compileResult = await runProcess(compCmd, compArgs, {
+        cwd: tmpDir,
+        timeoutMs: COMPILE_TIMEOUT_MS,
+        env: {
+          PATH: BASE_PATH,
+          HOME: '/tmp',
+          GOCACHE: '/tmp/go-cache',
+        },
+      });
+
+      if (compileResult.timedOut || compileResult.exitCode !== 0) {
+        sendWs(ws, {
+          type: 'compiled',
+          compilerMessage: compileResult.stderr || compileResult.stdout || 'Compilation failed',
+          error: compileResult.timedOut ? 'Compilation timed out (30s limit)' : '',
+          exitCode: compileResult.exitCode ?? 1,
+        });
+        sendWs(ws, { type: 'exit', exitCode: compileResult.exitCode ?? 1, signal: compileResult.signal });
+        ws.close();
+        return;
+      }
+
+      if (compileResult.stderr) {
+        sendWs(ws, { type: 'compiled', compilerMessage: compileResult.stderr });
+      }
+      await fs.chmod(binaryPath, 0o755).catch(() => {});
+    }
+
+    if (ws.readyState !== ws.OPEN) return;
+
+    sendWs(ws, { type: 'status', phase: 'running' });
+
+    const [runCmd, runArgs = []] = spec.run(sourcePath, tmpDir, code);
+    const prlimitArgs = buildPrlimitArgs(spec, runCmd, runArgs);
+
+    await new Promise((resolve) => {
+      child = spawn('prlimit', prlimitArgs, {
+        cwd: tmpDir,
+        uid: NOBODY_UID,
+        gid: NOBODY_GID,
+        env: {
+          PATH: BASE_PATH,
+          HOME: '/tmp',
+          JAVA_TOOL_OPTIONS: '-Xmx128m',
+        },
+        stdio: ['pipe', 'pipe', 'pipe'],
+      });
+
+      let totalBytes = 0;
+      let truncated = false;
+      let timedOut = false;
+
+      const resetIdleOrWallTimer = () => {
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(() => {
+          timedOut = true;
+          try { child.kill('SIGKILL'); } catch {}
+        }, INTERACTIVE_TIMEOUT_MS);
+      };
+      resetIdleOrWallTimer();
+
+      const forwardChunk = (type, chunk) => {
+        if (truncated) return;
+        const remaining = MAX_OUTPUT_BYTES - totalBytes;
+        if (remaining <= 0) {
+          truncated = true;
+          sendWs(ws, { type: 'stdout', data: '\n[Output truncated at 256 KB]' });
+          try { child.kill('SIGKILL'); } catch {}
+          return;
+        }
+        const slice = chunk.length > remaining ? chunk.subarray(0, remaining) : chunk;
+        totalBytes += slice.length;
+        sendWs(ws, { type, data: slice.toString('utf8') });
+        if (chunk.length > remaining) {
+          truncated = true;
+          sendWs(ws, { type: 'stdout', data: '\n[Output truncated at 256 KB]' });
+          try { child.kill('SIGKILL'); } catch {}
+        }
+      };
+
+      child.stdout.on('data', (chunk) => forwardChunk('stdout', chunk));
+      child.stderr.on('data', (chunk) => forwardChunk('stderr', chunk));
+      child.stdin.on('error', () => {});
+
+      if (typeof stdin === 'string' && stdin.length > 0) {
+        child.stdin.write(stdin);
+      }
+
+      ws.on('message', (raw) => {
+        try {
+          const msg = JSON.parse(raw.toString('utf8'));
+          if (msg.type === 'stdin' && typeof msg.data === 'string' && child.stdin.writable) {
+            child.stdin.write(msg.data);
+          } else if (msg.type === 'eof' && child.stdin.writable) {
+            child.stdin.end();
+          } else if (msg.type === 'kill') {
+            try { child.kill('SIGKILL'); } catch {}
+          }
+        } catch {}
+      });
+
+      ws.on('close', () => {
+        try { child.kill('SIGKILL'); } catch {}
+      });
+
+      child.on('error', (err) => {
+        sendWs(ws, { type: 'stderr', data: err.message });
+        sendWs(ws, { type: 'exit', exitCode: 1, signal: null });
+        resolve();
+      });
+
+      child.on('close', (code, signal) => {
+        if (timedOut) {
+          sendWs(ws, { type: 'stderr', data: '\nExecution timed out (30s interactive limit)' });
+        }
+        sendWs(ws, {
+          type: 'exit',
+          exitCode: Number.isInteger(code) ? code : null,
+          signal: signal || null,
+        });
+        resolve();
+      });
+    });
+
+    ws.close();
+  } finally {
+    await cleanup();
   }
 }
 
@@ -576,6 +777,69 @@ const server = http.createServer(async (req, res) => {
   return sendJson(res, 404, { error: 'Not found' });
 });
 
+const wss = new WebSocketServer({ noServer: true });
+
+server.on('upgrade', (req, socket, head) => {
+  const urlPath = (req.url || '/').split('?')[0];
+  if (urlPath !== '/ws') {
+    socket.write('HTTP/1.1 404 Not Found\r\n\r\n');
+    socket.destroy();
+    return;
+  }
+
+  if (!RUNNER_SECRET || !verifySecret(req.headers['x-runner-secret'])) {
+    socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
+    socket.destroy();
+    return;
+  }
+
+  wss.handleUpgrade(req, socket, head, (ws) => {
+    let started = false;
+    const startTimer = setTimeout(() => {
+      if (!started) {
+        sendWs(ws, { type: 'error', error: 'Timed out waiting for start payload' });
+        ws.close();
+      }
+    }, 5_000);
+
+    ws.once('message', (raw) => {
+      started = true;
+      clearTimeout(startTimer);
+      try {
+        const msg = JSON.parse(raw.toString('utf8'));
+        const { language = 'cpp', code, stdin = '' } = msg || {};
+        if (msg.type !== 'start') {
+          sendWs(ws, { type: 'error', error: 'Expected start message' });
+          ws.close();
+          return;
+        }
+        if (typeof language !== 'string' || !SUPPORTED_LANGUAGES.includes(language)) {
+          sendWs(ws, { type: 'error', error: `Unsupported language on Web Runner: ${language}` });
+          ws.close();
+          return;
+        }
+        if (typeof code !== 'string' || !code.trim() || code.length > 100_000) {
+          sendWs(ws, { type: 'error', error: 'code must be a non-empty string up to 100000 chars' });
+          ws.close();
+          return;
+        }
+        if (typeof stdin !== 'string' || stdin.length > 65_536) {
+          sendWs(ws, { type: 'error', error: 'stdin must be a string up to 65536 chars' });
+          ws.close();
+          return;
+        }
+        runInteractiveSession(ws, { language, code, stdin }).catch((err) => {
+          sendWs(ws, { type: 'error', error: err.message || 'Interactive execution failed' });
+          ws.close();
+        });
+      } catch {
+        sendWs(ws, { type: 'error', error: 'Invalid start JSON' });
+        ws.close();
+      }
+    });
+  });
+});
+
 server.listen(PORT, () => {
-  console.log(`[cpp-web-runner] Listening on port ${PORT} (${SUPPORTED_LANGUAGES.length} languages)`);
+  console.log(`[cpp-web-runner] Listening on port ${PORT} (${SUPPORTED_LANGUAGES.length} languages, HTTP + WS)`);
 });

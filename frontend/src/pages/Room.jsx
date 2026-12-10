@@ -95,6 +95,9 @@ export default function Room({ theme }) {
   const [output, setOutput] = useState(null)
   const [runningRunner, setRunningRunner] = useState(null)
   const [stdin, setStdin] = useState('')
+  const [interactiveRunning, setInteractiveRunning] = useState(false)
+  const [interactivePhase, setInteractivePhase] = useState('')
+  const [runtimeInput, setRuntimeInput] = useState('')
   const [chatOpen, setChatOpen] = useState(() => window.matchMedia('(min-width: 768px)').matches)
   const [copied, setCopied] = useState('')
   const [showHistory, setShowHistory] = useState(false)
@@ -115,6 +118,8 @@ export default function Room({ theme }) {
   const colorCounterRef = useRef(0)
   const typingTimeout = useRef(null)
   const chatEndRef = useRef(null)
+  const interactiveRef = useRef({ output: '', error: '', compilerMessage: '' })
+  const runtimeInputRef = useRef(null)
 
   // ── Helpers ───────────────────────────────────────────────────────────────
   /**
@@ -425,6 +430,57 @@ export default function Room({ theme }) {
     socket.on('execution-result', (result) => {
       setOutput(result)
       setRunningRunner(null)
+      setInteractiveRunning(false)
+      setInteractivePhase('')
+    })
+
+    socket.on('interactive-run-event', (msg) => {
+      if (!msg || typeof msg !== 'object') return
+      if (msg.type === 'status') {
+        setInteractivePhase(msg.phase || '')
+        if (msg.phase === 'running') {
+          setTimeout(() => runtimeInputRef.current?.focus(), 20)
+        }
+        return
+      }
+      if (msg.type === 'compiled') {
+        if (msg.compilerMessage) {
+          interactiveRef.current.compilerMessage += (interactiveRef.current.compilerMessage ? '\n' : '') + msg.compilerMessage
+        }
+        if (msg.error) {
+          interactiveRef.current.error += (interactiveRef.current.error ? '\n' : '') + msg.error
+        }
+        setOutput({ ...interactiveRef.current, exitCode: msg.exitCode ?? null, runner: 'web' })
+        return
+      }
+      if (msg.type === 'stdout') {
+        interactiveRef.current.output += msg.data || ''
+        setOutput({ ...interactiveRef.current, exitCode: null, runner: 'web' })
+        return
+      }
+      if (msg.type === 'stderr') {
+        interactiveRef.current.error += msg.data || ''
+        setOutput({ ...interactiveRef.current, exitCode: null, runner: 'web' })
+        return
+      }
+      if (msg.type === 'error') {
+        interactiveRef.current.error += (interactiveRef.current.error ? '\n' : '') + (msg.error || 'Execution error')
+        setOutput({ ...interactiveRef.current, exitCode: 1, runner: 'web' })
+        return
+      }
+      if (msg.type === 'exit') {
+        setInteractiveRunning(false)
+        setInteractivePhase('')
+        setRunningRunner(null)
+        const finalResult = {
+          ...interactiveRef.current,
+          exitCode: msg.exitCode ?? null,
+          signal: msg.signal || null,
+          runner: 'web',
+        }
+        setOutput(finalResult)
+        socketRef.current?.emit('execution-result', { roomId, result: finalResult })
+      }
     })
 
     socket.on('cursor-update', ({ socketId, username: cursorUser, position, selection }) => {
@@ -546,6 +602,18 @@ export default function Room({ theme }) {
     if (!isEditor || runningRunner) return
     if (runner === 'web' && (!canUseWebRunner || !WEB_RUNNER_LANGS.has(language))) return
     const code = getCode()
+
+    if (runner === 'web' && socketRef.current?.connected) {
+      interactiveRef.current = { output: '', error: '', compilerMessage: '' }
+      setRunningRunner('web')
+      setInteractiveRunning(true)
+      setInteractivePhase('compiling')
+      setRuntimeInput('')
+      setOutput({ output: '', error: '', compilerMessage: '', exitCode: null, runner: 'web' })
+      socketRef.current.emit('interactive-run-start', { roomId, language, code, stdin })
+      return
+    }
+
     setRunningRunner(runner)
     setOutput(null)
     try {
@@ -566,6 +634,26 @@ export default function Room({ theme }) {
     } finally {
       setRunningRunner(null)
     }
+  }
+
+  const handleSendRuntimeInput = (e) => {
+    e.preventDefault()
+    if (!interactiveRunning) return
+    const line = `${runtimeInput}\n`
+    socketRef.current?.emit('interactive-run-stdin', { data: line })
+    interactiveRef.current.output += line
+    setOutput({ ...interactiveRef.current, exitCode: null, runner: 'web' })
+    setRuntimeInput('')
+  }
+
+  const handleSendEof = () => {
+    if (!interactiveRunning) return
+    socketRef.current?.emit('interactive-run-eof')
+  }
+
+  const handleStopRun = () => {
+    if (!interactiveRunning) return
+    socketRef.current?.emit('interactive-run-kill')
   }
 
   // ── Render ────────────────────────────────────────────────────────────────
@@ -795,8 +883,8 @@ export default function Room({ theme }) {
             />
           </div>
 
-          {/* Stdin input */}
-          {isEditor && (
+          {/* Stdin input (shown for JDoodle runs; Web Runner uses live runtime input in Output) */}
+          {isEditor && !(canUseWebRunner && WEB_RUNNER_LANGS.has(language)) && (
             <div className="border-t border-dark-600 bg-dark-800 flex-shrink-0">
               <div className="flex items-center justify-between px-4 py-1.5 border-b border-dark-700">
                 <span className="text-xs font-medium text-slate-400 uppercase tracking-wide">Input (stdin)</span>
@@ -818,8 +906,8 @@ export default function Room({ theme }) {
 
           {/* Output panel */}
           {output && (
-            <div className="border-t border-dark-600 bg-dark-800 flex-shrink-0" style={{ maxHeight: '200px', overflow: 'auto' }}>
-              <div className="flex items-center justify-between px-4 py-2 border-b border-dark-700">
+            <div className="border-t border-dark-600 bg-dark-800 flex-shrink-0 flex flex-col" style={{ maxHeight: '240px' }}>
+              <div className="flex items-center justify-between px-4 py-2 border-b border-dark-700 flex-shrink-0">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-medium text-slate-400 uppercase tracking-wide">Output</span>
                   <span
@@ -831,20 +919,70 @@ export default function Room({ theme }) {
                   >
                     {output.runner === 'web' ? 'Runner: Web' : 'Runner: JDoodle'}
                   </span>
+                  {interactiveRunning && (
+                    <span className="text-[11px] text-sky-300 animate-pulse">
+                      {interactivePhase === 'compiling' ? 'Compiling…' : 'Running — type input below'}
+                    </span>
+                  )}
                 </div>
                 <div className="flex items-center gap-3">
-                  <span className={`text-xs ${output.exitCode === 0 ? 'text-accent-green' : 'text-accent-red'}`}>
-                    {output.exitCode == null ? 'Exit code unavailable' : `Exit: ${output.exitCode}`}
-                  </span>
-                  <button onClick={() => setOutput(null)} aria-label="Close output panel" className="text-slate-500 hover:text-slate-200 text-sm">×</button>
+                  {interactiveRunning ? (
+                    <button
+                      onClick={handleStopRun}
+                      className="text-xs px-2 py-0.5 rounded bg-red-500/20 text-red-300 hover:bg-red-500/30 transition-colors"
+                    >
+                      Stop
+                    </button>
+                  ) : (
+                    <span className={`text-xs ${output.exitCode === 0 ? 'text-accent-green' : 'text-accent-red'}`}>
+                      {output.exitCode == null ? 'Exit code unavailable' : `Exit: ${output.exitCode}`}
+                    </span>
+                  )}
+                  <button
+                    onClick={() => {
+                      if (interactiveRunning) handleStopRun()
+                      setOutput(null)
+                    }}
+                    aria-label="Close output panel"
+                    className="text-slate-500 hover:text-slate-200 text-sm"
+                  >
+                    ×
+                  </button>
                 </div>
               </div>
-              <pre className="px-4 py-3 font-mono text-xs text-slate-200 whitespace-pre-wrap">
+              <pre className="px-4 py-3 font-mono text-xs text-slate-200 whitespace-pre-wrap overflow-auto flex-1">
                 {output.compilerMessage && <span className="text-yellow-400">{output.compilerMessage}{'\n'}</span>}
                 {output.output && <span>{output.output}</span>}
                 {output.error && <span className="text-red-400">{output.error}</span>}
-                {!output.compilerMessage && !output.output && !output.error && <span className="text-slate-500">(no output)</span>}
+                {!output.compilerMessage && !output.output && !output.error && !interactiveRunning && <span className="text-slate-500">(no output)</span>}
               </pre>
+              {interactiveRunning && interactivePhase !== 'compiling' && (
+                <form onSubmit={handleSendRuntimeInput} className="flex items-center gap-2 px-4 py-2 border-t border-dark-700 bg-dark-900/60 flex-shrink-0">
+                  <span className="font-mono text-xs text-sky-400">&gt;</span>
+                  <input
+                    ref={runtimeInputRef}
+                    type="text"
+                    value={runtimeInput}
+                    onChange={e => setRuntimeInput(e.target.value)}
+                    placeholder="Type runtime input and press Enter..."
+                    className="flex-1 bg-transparent font-mono text-xs text-slate-100 placeholder-slate-500 focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    className="text-[11px] px-2.5 py-1 rounded bg-sky-600 hover:bg-sky-500 text-white font-medium transition-colors"
+                  >
+                    Send
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSendEof}
+                    title="Send EOF (Ctrl+D)"
+                    className="text-[11px] px-2 py-1 rounded bg-dark-700 hover:bg-dark-600 text-slate-300 transition-colors"
+                  >
+                    EOF
+                  </button>
+                </form>
+              )}
             </div>
           )}
         </div>

@@ -42,7 +42,10 @@ RUN apt-get update \
 
 WORKDIR /app
 
-COPY package.json server.js ./
+COPY package.json ./
+RUN npm install --omit=dev
+
+COPY server.js ./
 
 ENV PORT=7860
 EXPOSE 7860
