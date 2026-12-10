@@ -703,14 +703,16 @@ export default function Room({ theme }) {
           {isEditor && (
             <div className="flex items-center gap-1.5">
               <button
-                onClick={() => runCode('jdoodle')}
+                onClick={() => runCode(canUseWebRunner && WEB_RUNNER_LANGS.has(language) ? 'web' : 'jdoodle')}
                 disabled={Boolean(runningRunner)}
-                title="Run code using JDoodle"
+                title={canUseWebRunner && WEB_RUNNER_LANGS.has(language) ? `Run ${getLangDisplay(language)} using self-hosted Web Runner` : 'Run code using JDoodle'}
                 className="flex items-center gap-1.5 bg-accent-green hover:bg-emerald-300 disabled:opacity-60 text-white text-xs font-medium px-3 py-1.5 rounded-md transition-all"
               >
-                {runningRunner === 'jdoodle'
+                {runningRunner && (runningRunner === 'jdoodle' || !(canUseWebRunner && WEB_RUNNER_LANGS.has(language)))
                   ? <><span className="w-3 h-3 border border-white border-t-transparent rounded-full animate-spin" /> Running…</>
-                  : <>▶ Run</>}
+                  : runningRunner === 'web'
+                    ? <><span className="w-3 h-3 border border-white border-t-transparent rounded-full animate-spin" /> Running…</>
+                    : <>▶ Run</>}
               </button>
               {canUseWebRunner && (
                 <button
