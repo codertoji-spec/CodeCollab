@@ -8,6 +8,7 @@ import * as Y from 'yjs'
 import { MonacoBinding } from 'y-monaco'
 import { useAuth } from '../context/AuthContext'
 import VersionHistory from '../components/VersionHistory'
+import WorkspaceLoader from '../components/WorkspaceLoader'
 import { getLangIcon } from '../utils/icons'
 import { LANGUAGES, LANGUAGE_CONFIG, DEFAULT_CODE, getMonacoLang, getLangDisplay, getLanguagesByCategory, CATEGORIES } from '../utils/languages'
 import { completeKemHandshake, encryptBox, decryptBox, encryptJsonBox, decryptJsonBox, toBytes } from '../utils/pqCrypto'
@@ -672,7 +673,7 @@ export default function Room({ theme }) {
     )
   }
 
-  if (!roomName) return <p role="status" className="p-6">Loading workspace…</p>
+  if (!roomName) return <WorkspaceLoader />
 
   return (
     <div className="editor-room h-screen bg-dark-900 flex flex-col overflow-hidden">
