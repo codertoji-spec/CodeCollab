@@ -19,7 +19,6 @@ export default function SiteShell({ children }) {
   const { pathname, search } = useLocation()
   const [choice, setChoice] = useState(() => typeof window === 'undefined' ? null : localStorage.getItem('cc_analytics'))
   const [preferences, setPreferences] = useState(false)
-  const [progress, setProgress] = useState(0)
   const lastView = useRef(null)
   const content = useRef(null)
   const declineButton = useRef(null)
@@ -37,15 +36,6 @@ export default function SiteShell({ children }) {
   }
   useEffect(() => {
     window.scrollTo(0, 0)
-    const update = () => {
-      const max = document.documentElement.scrollHeight - innerHeight
-      setProgress(max > 0 ? Math.min(1, Math.max(0, scrollY / max)) : 0)
-    }
-    const observer = new ResizeObserver(update)
-    observer.observe(content.current)
-    update()
-    window.addEventListener('scroll', update, { passive: true })
-    return () => { observer.disconnect(); window.removeEventListener('scroll', update) }
   }, [pathname])
   useEffect(() => {
     if (choice !== 'allow' || !publicPages.has(pathname)) { lastView.current = null; return }
@@ -67,6 +57,5 @@ export default function SiteShell({ children }) {
       <button ref={declineButton} onClick={() => choose('deny')}>Decline</button><button onClick={() => choose('allow')}>Allow analytics</button>
     </section>}
     <div id="site-content" ref={content} tabIndex={-1}>{children}</div>
-    {progress > 0.15 && <button className="back-top" onClick={() => { window.scrollTo(0, 0); document.querySelector('.site-brand')?.focus() }}>↑ Back to top</button>}
   </>
 }

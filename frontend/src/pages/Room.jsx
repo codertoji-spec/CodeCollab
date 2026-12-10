@@ -785,34 +785,18 @@ export default function Room({ theme }) {
           </div>
 
 
-          {/* Run buttons */}
+          {/* Run button */}
           {isEditor && (
-            <div className="flex items-center gap-1.5">
-              <button
-                onClick={() => runCode(canUseWebRunner && WEB_RUNNER_LANGS.has(language) ? 'web' : 'jdoodle')}
-                disabled={Boolean(runningRunner)}
-                title={canUseWebRunner && WEB_RUNNER_LANGS.has(language) ? `Run ${getLangDisplay(language)} using self-hosted Web Runner` : 'Run code using JDoodle'}
-                className="flex items-center gap-1.5 bg-accent-green hover:bg-emerald-300 disabled:opacity-60 text-white text-xs font-medium px-3 py-1.5 rounded-md transition-all"
-              >
-                {runningRunner && (runningRunner === 'jdoodle' || !(canUseWebRunner && WEB_RUNNER_LANGS.has(language)))
-                  ? <><span className="w-3 h-3 border border-white border-t-transparent rounded-full animate-spin" /> Running…</>
-                  : runningRunner === 'web'
-                    ? <><span className="w-3 h-3 border border-white border-t-transparent rounded-full animate-spin" /> Running…</>
-                    : <>▶ Run</>}
-              </button>
-              {canUseWebRunner && (
-                <button
-                  onClick={() => runCode('web')}
-                  disabled={Boolean(runningRunner) || !WEB_RUNNER_LANGS.has(language)}
-                  title={!WEB_RUNNER_LANGS.has(language) ? `Run on Web does not support ${getLangDisplay(language)} — use ▶ Run (JDoodle)` : `Compile and run ${getLangDisplay(language)} on self-hosted web runner`}
-                  className="flex items-center gap-1.5 bg-sky-600 hover:bg-sky-500 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-medium px-3 py-1.5 rounded-md transition-all"
-                >
-                  {runningRunner === 'web'
-                    ? <><span className="w-3 h-3 border border-white border-t-transparent rounded-full animate-spin" /> Running on Web…</>
-                    : <>Run on Web</>}
-                </button>
-              )}
-            </div>
+            <button
+              onClick={() => runCode(canUseWebRunner && WEB_RUNNER_LANGS.has(language) ? 'web' : 'jdoodle')}
+              disabled={Boolean(runningRunner)}
+              title={canUseWebRunner && WEB_RUNNER_LANGS.has(language) ? `Run ${getLangDisplay(language)} using self-hosted Web Runner` : 'Run code using JDoodle'}
+              className="flex items-center gap-1.5 bg-accent-green hover:bg-emerald-300 disabled:opacity-60 text-white text-xs font-medium px-3 py-1.5 rounded-md transition-all"
+            >
+              {runningRunner
+                ? <><span className="w-3 h-3 border border-white border-t-transparent rounded-full animate-spin" /> Running…</>
+                : <>▶ Run</>}
+            </button>
           )}
 
           {/* Copy */}
