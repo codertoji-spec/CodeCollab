@@ -79,7 +79,7 @@
     </td>
     <td width="33%" valign="top">
       <h4>⚙️ Resilient Execution Pool</h4>
-      Routes execution through up to 8 configurable JDoodle API accounts. Quota exhaustion or <code>429</code> responses trigger a 5-minute cooldown and automatic failover to the next available account, with custom <code>stdin</code> support.
+      Routes execution through up to 8 configurable JDoodle API accounts (with 5-minute quota cooldown failover) plus a self-hosted 37-language Docker Web Runner (<code>cpp-web-runner/</code>) with <code>stdin</code> support.
     </td>
     <td width="33%" valign="top">
       <h4>🛡️ Post-Quantum Auth &amp; Onboarding</h4>
@@ -133,13 +133,15 @@ flowchart LR
     YJS["YjsManager<br/>In-Memory Y.Doc / Room"]
     PG["PostgreSQL<br/>Users, Rooms, Snapshots<br/>(Supabase)"]
     JD["JDoodle API<br/>8-Account Failover Pool"]
+    WR["Web Runner<br/>37-Language Docker Sandbox<br/>(Render)"]
 
     FE -- "HTTP REST (ML-DSA-65 + HS512 Auth)" --> BE
     FE <-- "PQ WebSocket (ML-KEM-768 + X25519 + AES-256-GCM)" --> BE
     BE <--> YJS
     YJS -- "AES-256-GCM Encrypted (5s Checkpoint + Flush)" --> PG
     BE -- "Encrypted Snapshots & Metadata" --> PG
-    BE -- "POST /v1/execute" --> JD
+    BE -- "POST /v1/execute (JDoodle)" --> JD
+    BE -- "POST /run (X-Runner-Secret)" --> WR
 ```
 
 ### How Real-Time Sync &amp; Post-Quantum Security Work
@@ -321,6 +323,11 @@ EMAIL_USER=codecollab.noreply@gmail.com
 JDOODLE_CLIENT_ID_1=...
 JDOODLE_CLIENT_SECRET_1=...
 EXEC_TIMEOUT_MS=15000
+
+# Optional — Self-hosted Web Runner (37 languages)
+CPP_WEB_RUNNER_URL=https://codecollab-cpp-runner-8pty.onrender.com
+CPP_WEB_RUNNER_SECRET=...
+CPP_WEB_RUNNER_TIMEOUT_MS=40000
 ```
 
 **Frontend (`frontend/.env`):**
@@ -345,8 +352,9 @@ CodeCollab/
 │       ├── controllers/             # authController, roomController, executeController
 │       ├── middleware/              # JWT auth & server-side roomAccess role enforcement
 │       ├── routes/                  # /api/auth, /api/rooms, /api/execute
-│       ├── services/                # pqCrypto (ML-KEM/ML-DSA/AES-GCM), yjsManager (CRDT), executionService (JDoodle), langConfig
+│       ├── services/                # pqCrypto (ML-KEM/ML-DSA/AES-GCM), yjsManager (CRDT), executionService (JDoodle + Web Runner), langConfig
 │       └── __tests__/               # Jest regression & unit test suites
+├── cpp-web-runner/                  # Standalone 37-language Docker execution service (Render)
 ├── frontend/
 │   ├── public/                      # favicon.svg, og-image.svg, robots.txt, sitemap.xml
 │   └── src/
@@ -433,6 +441,7 @@ Cloud hosts like Render frequently block outbound SMTP ports (`25`, `465`, `587`
 |---------|----------|---------------|
 | **Frontend** | Vercel | [code-collab-woad.vercel.app](https://code-collab-woad.vercel.app) |
 | **Backend** | Render | [codecollab-gcgs.onrender.com](https://codecollab-gcgs.onrender.com/api/health) |
+| **Web Runner** | Render | [codecollab-cpp-runner-8pty.onrender.com](https://codecollab-cpp-runner-8pty.onrender.com/health) |
 | **Database** | Supabase | Managed PostgreSQL (connection pooler) |
 
 Apply `backend/src/config/schema.sql` as the schema owner when upgrading a hosted database. It removes direct table grants for the hosted `anon` and `authenticated` roles from CodeCollab's five tables. Configure the Express connection with a dedicated database login and apply `runtime-grants.sql` to grant the `codecollab_app` role its table permissions. The backend needs migration privileges only when applying missing columns to an older schema.

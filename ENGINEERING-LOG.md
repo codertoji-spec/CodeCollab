@@ -362,3 +362,19 @@ PASS revoked session refused at HTTP and socket handshake
 PASS graceful shutdown retried a failed PostgreSQL write and restored the exact document bytes
 ```
 2026-12-08 14:15 UTC — Codex (GPT-6 family) checked main against origin/main and prepared the verified server-side loading changes for the requested push.
+
+## 2026-12-09 – 2026-12-10
+
+- 23:25–00:20 UTC — Added a standalone Dockerized execution service in `cpp-web-runner/` (`Dockerfile`, `package.json`, `server.js`, `README.md`) while keeping the 8-account JDoodle failover in `backend/src/services/executionService.js` intact.
+- Implemented `runner: 'web'` routing in `backend/src/services/executionService.js` and `backend/src/controllers/executeController.js` (forwarding `language`, `code`, and `stdin` to `CPP_WEB_RUNNER_URL` with `X-Runner-Secret` and timeout handling, gated to `coder.toji@gmail.com`), and preserved `runner` in the `execution-result` socket relay (`backend/src/index.js`).
+- Updated `frontend/src/pages/Room.jsx` with the `Run on Web` button and automatic `Run` routing (`runner: 'web'` for the 37 web-runner languages, `runner: 'jdoodle'` for remaining languages) for `coder.toji@gmail.com`, plus a runner indicator in the Output panel.
+- Expanded `cpp-web-runner/` from C++17 only to 37 languages (`g++`, `gcc`, `node`, `tsc`, `coffee`, `python3`, `javac`/`java`, `mcs`/`mono`, `go`, `rustc`, `ruby`, `php`, `bash`, `perl`, `lua5.4`, `tclsh`, `Rscript`, `ghc`, `groovy`, `clojure`, `elixir`, `escript`, `ocamlc`, `racket`, `guile`, `sbcl`, `nasm`, `gobjc`, `gdc`, `nim`, `gnatmake`, `gfortran`, `fpc`, `cobc`, `swipl`, `sqlite3`, and built-in `brainfuck`), running as `nobody` (`65534:65534`) under `prlimit` with a 30s compile timeout, 5s execution kill timeout, and 256 KB output cap.
+- Fixed `runArgs is not iterable` in `cpp-web-runner/server.js` where compiled binary specs returned `['./main']` without an empty args array `[]`.
+- Deployed `cpp-web-runner/` on a dedicated Render Free Docker Web Service (`https://codecollab-cpp-runner-8pty.onrender.com`) so both `CodeCollab` and `codecollab-cpp-runner` stay within independent 750 hrs/month free quotas, and wired `CPP_WEB_RUNNER_URL` + `CPP_WEB_RUNNER_SECRET` on `CodeCollab`.
+
+### Verification
+
+- `node --check cpp-web-runner/server.js`: passed.
+- `npm test --prefix backend -- --runInBand`: 9 test suites, 75 tests passed (including `executionService.test.js` JDoodle failover and `runner: 'web'` tests).
+- `npm run build --prefix frontend`: production Vite client + SSR build succeeded.
+- Live health checks: `GET https://codecollab-gcgs.onrender.com/api/health` (`200`) and `GET https://codecollab-cpp-runner-8pty.onrender.com/health` (`200`, `37` languages).
