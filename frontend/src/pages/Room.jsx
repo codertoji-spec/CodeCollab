@@ -641,8 +641,6 @@ export default function Room({ theme }) {
     if (!interactiveRunning) return
     const line = `${runtimeInput}\n`
     socketRef.current?.emit('interactive-run-stdin', { data: line })
-    interactiveRef.current.output += line
-    setOutput({ ...interactiveRef.current, exitCode: null, runner: 'web' })
     setRuntimeInput('')
   }
 
