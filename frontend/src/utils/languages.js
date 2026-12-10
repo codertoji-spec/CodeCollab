@@ -15,11 +15,8 @@ export const LANGUAGE_CONFIG = {
   csharp:      { display: 'C#',           monaco: 'csharp',      category: 'Popular' },
   go:          { display: 'Go',           monaco: 'go',          category: 'Popular' },
   rust:        { display: 'Rust',         monaco: 'rust',        category: 'Popular' },
-  kotlin:      { display: 'Kotlin',       monaco: 'kotlin',      category: 'Popular' },
-  swift:       { display: 'Swift',        monaco: 'swift',       category: 'Popular' },
   ruby:        { display: 'Ruby',         monaco: 'ruby',        category: 'Popular' },
   php:         { display: 'PHP',          monaco: 'php',         category: 'Popular' },
-  dart:        { display: 'Dart',         monaco: 'dart',        category: 'Popular' },
 
   // ── Scripting ──────────────────────────────────────────────────────────────
   bash:        { display: 'Bash',         monaco: 'shell',       category: 'Scripting' },
@@ -28,27 +25,22 @@ export const LANGUAGE_CONFIG = {
   r:           { display: 'R',            monaco: 'r',           category: 'Scripting' },
   coffeescript:{ display: 'CoffeeScript', monaco: 'coffeescript', category: 'Scripting' },
   tcl:         { display: 'Tcl',          monaco: 'tcl',         category: 'Scripting' },
-  octave:      { display: 'Octave',       monaco: 'plaintext',   category: 'Scripting' },
 
   // ── Functional ─────────────────────────────────────────────────────────────
   haskell:     { display: 'Haskell',      monaco: 'plaintext',   category: 'Functional' },
-  scala:       { display: 'Scala',        monaco: 'scala',       category: 'Functional' },
   elixir:      { display: 'Elixir',       monaco: 'plaintext',   category: 'Functional' },
   erlang:      { display: 'Erlang',       monaco: 'plaintext',   category: 'Functional' },
   clojure:     { display: 'Clojure',      monaco: 'clojure',     category: 'Functional' },
-  fsharp:      { display: 'F#',           monaco: 'fsharp',      category: 'Functional' },
   ocaml:       { display: 'OCaml',        monaco: 'plaintext',   category: 'Functional' },
   racket:      { display: 'Racket',       monaco: 'plaintext',   category: 'Functional' },
   scheme:      { display: 'Scheme',       monaco: 'scheme',      category: 'Functional' },
   lisp:        { display: 'Lisp',         monaco: 'plaintext',   category: 'Functional' },
-  sml:         { display: 'SML',          monaco: 'plaintext',   category: 'Functional' },
 
   // ── Systems ────────────────────────────────────────────────────────────────
   nasm:        { display: 'Assembly (NASM)', monaco: 'plaintext', category: 'Systems' },
   objectivec:  { display: 'Objective-C',  monaco: 'objective-c', category: 'Systems' },
   d:           { display: 'D',            monaco: 'd',           category: 'Systems' },
   nim:         { display: 'Nim',          monaco: 'plaintext',   category: 'Systems' },
-  zig:         { display: 'Zig',          monaco: 'plaintext',   category: 'Systems' },
   ada:         { display: 'Ada',          monaco: 'plaintext',   category: 'Systems' },
   fortran:     { display: 'Fortran',      monaco: 'plaintext',   category: 'Systems' },
   pascal:      { display: 'Pascal',       monaco: 'pascal',      category: 'Systems' },
@@ -56,19 +48,10 @@ export const LANGUAGE_CONFIG = {
 
   // ── JVM & .NET ─────────────────────────────────────────────────────────────
   groovy:      { display: 'Groovy',       monaco: 'plaintext',   category: 'JVM & .NET' },
-  vb:          { display: 'VB.NET',       monaco: 'vb',          category: 'JVM & .NET' },
 
   // ── Logic & Academic ───────────────────────────────────────────────────────
   prolog:      { display: 'Prolog',       monaco: 'plaintext',   category: 'Academic' },
-  julia:       { display: 'Julia',        monaco: 'julia',       category: 'Academic' },
-  crystal:     { display: 'Crystal',      monaco: 'plaintext',   category: 'Academic' },
-  smalltalk:   { display: 'Smalltalk',    monaco: 'plaintext',   category: 'Academic' },
-  factor:      { display: 'Factor',       monaco: 'plaintext',   category: 'Academic' },
-  icon:        { display: 'Icon',         monaco: 'plaintext',   category: 'Academic' },
-  pike:        { display: 'Pike',         monaco: 'plaintext',   category: 'Academic' },
-  lolcode:     { display: 'LOLCODE',      monaco: 'plaintext',   category: 'Academic' },
   brainfuck:   { display: 'Brainfuck',    monaco: 'plaintext',   category: 'Academic' },
-  spidermonkey:{ display: 'SpiderMonkey', monaco: 'javascript',  category: 'Academic' },
 
   // ── Database ───────────────────────────────────────────────────────────────
   sql:         { display: 'SQL',          monaco: 'sql',         category: 'Database' },
