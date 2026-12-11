@@ -11,6 +11,7 @@ import { useAuth } from '../context/AuthContext'
 import VersionHistory from '../components/VersionHistory'
 import WorkspaceLoader from '../components/WorkspaceLoader'
 import PillNav from '../components/PillNav'
+import RoomChat from '../components/RoomChat'
 import NotFound from './NotFound'
 import { getLangIcon } from '../utils/icons'
 import { LANGUAGES, LANGUAGE_CONFIG, DEFAULT_CODE, getMonacoLang, getLangDisplay, getLanguagesByCategory, CATEGORIES } from '../utils/languages'
@@ -94,7 +95,6 @@ export default function Room({ theme }) {
   const [language, setLanguage] = useState('javascript')
   const [users, setUsers] = useState([])
   const [messages, setMessages] = useState([])
-  const [chatInput, setChatInput] = useState('')
   const [typingUsers, setTypingUsers] = useState([])
   const [output, setOutput] = useState(null)
   const [runningRunner, setRunningRunner] = useState(null)
@@ -126,7 +126,7 @@ export default function Room({ theme }) {
   const colorMapRef = useRef({})
   const colorCounterRef = useRef(0)
   const typingTimeout = useRef(null)
-  const chatEndRef = useRef(null)
+  const chatCodeDecoration = useRef(null)
   const interactiveRef = useRef(null)
   const runtimeInputRef = useRef(null)
   const consoleRef = useRef(null)
@@ -438,10 +438,10 @@ export default function Room({ theme }) {
           return
         }
       }
-      const { username: sender, message, timestamp, socketId } = msgData || {}
-      if (!message) return
-      setMessages(prev => [...prev, {
-        type: 'chat', username: sender, message, timestamp,
+      const { username: sender, message, attachment, codeLink, timestamp, socketId } = msgData || {}
+      if (!message && !attachment && !codeLink) return
+      setMessages(prev => [...prev.slice(-99), {
+        type: 'chat', username: sender, message, attachment, codeLink, timestamp,
         id: Date.now() + Math.random(),
         isMe: socketId === socket.id,
       }])
@@ -537,6 +537,8 @@ export default function Room({ theme }) {
     return () => {
       active = false
       if (kemTimer) clearTimeout(kemTimer)
+      clearTimeout(typingTimeout.current)
+      typingTimeout.current = null
       for (const timer of retryTimers) clearTimeout(timer)
       window.removeEventListener('beforeunload', handleLeave)
       handleLeave()
@@ -548,10 +550,6 @@ export default function Room({ theme }) {
       injectedStyles.clear()
     }
   }, [roomId, user, updateCursor, removeCursor]) // eslint-disable-line
-
-  useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [messages])
 
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -567,6 +565,7 @@ export default function Room({ theme }) {
   const handleEditorMount = useCallback((editor, monaco) => {
     editorRef.current = editor
     monacoRef.current = monaco
+    chatCodeDecoration.current = editor.createDecorationsCollection()
 
     const ydoc = ydocRef.current
     if (ydoc) {
@@ -605,35 +604,79 @@ export default function Room({ theme }) {
 
     setLanguage(newLang)
     languageRef.current = newLang
+    chatCodeDecoration.current?.clear()
     setYjsCode(DEFAULT_CODE[newLang] || '')
     socketRef.current?.emit('language-change', { roomId, language: newLang })
   }
 
   // ── Chat ──────────────────────────────────────────────────────────────────
-  const handleSendMessage = (e) => {
-    e.preventDefault()
-    if (!chatInput.trim()) return
-    const text = chatInput.trim()
-    if (pqKeyRef.current) {
-      socketRef.current?.emit('chat-message', {
-        roomId,
-        pq: true,
-        box: encryptJsonBox({ message: text }, pqKeyRef.current, `codecollab-ws:${roomId}:chat-message`),
-      })
+  const handleSendMessage = async (message) => {
+    const socket = socketRef.current
+    if (!socket?.connected) throw new Error('Reconnect to send a message.')
+    const key = pqKeyRef.current
+    const payload = key ? {
+      roomId, pq: true,
+      box: encryptJsonBox(message, key, `codecollab-ws:${roomId}:chat-message`),
+    } : { roomId, ...message }
+
+    if (message.attachment || message.codeLink) {
+      const error = await socket.timeout(5000).emitWithAck('chat-message', payload).catch(() => 'Could not confirm delivery. Try again.')
+      if (error) throw new Error(error)
     } else {
-      socketRef.current?.emit('chat-message', { roomId, message: text })
+      socket.emit('chat-message', payload)
     }
-    setChatInput('')
-    socketRef.current?.emit('typing', { roomId, isTyping: false })
+    handleChatTyping(false)
   }
 
-  const handleChatTyping = (e) => {
-    setChatInput(e.target.value)
-    socketRef.current?.emit('typing', { roomId, isTyping: true })
+  const handleChatTyping = (isTyping) => {
+    if (!typingTimeout.current || !isTyping) {
+      socketRef.current?.volatile.emit('typing', { roomId, isTyping })
+    }
     clearTimeout(typingTimeout.current)
-    typingTimeout.current = setTimeout(() => {
-      socketRef.current?.emit('typing', { roomId, isTyping: false })
-    }, 2000)
+    typingTimeout.current = isTyping ? setTimeout(() => {
+      typingTimeout.current = null
+      socketRef.current?.volatile.emit('typing', { roomId, isTyping: false })
+    }, 2000) : null
+  }
+
+  const captureChatCode = () => {
+    const editor = editorRef.current
+    const model = editor?.getModel()
+    const cursor = editor?.getPosition()
+    const ytext = ydocRef.current?.getText('monaco')
+    if (!model || !cursor || !ytext) return null
+    const index = model.getOffsetAt({ lineNumber: cursor.lineNumber, column: 1 })
+    const anchor = Y.createRelativePositionFromTypeIndex(ytext, index)
+    return {
+      line: cursor.lineNumber,
+      language: languageRef.current,
+      position: btoa(String.fromCharCode(...Y.encodeRelativePosition(anchor))),
+    }
+  }
+
+  const jumpToChatCode = ({ language, position }) => {
+    const editor = editorRef.current
+    const model = editor?.getModel()
+    const doc = ydocRef.current
+    if (!model || !doc) return 'The editor is still loading.'
+    if (language !== languageRef.current) return 'This link points to a different language in this room.'
+    let anchor
+    try {
+      const bytes = Uint8Array.from(atob(position), character => character.charCodeAt(0))
+      anchor = Y.createAbsolutePositionFromRelativePosition(Y.decodeRelativePosition(bytes), doc)
+    } catch {
+      return 'This code link is unavailable.'
+    }
+    if (anchor?.type !== doc.getText('monaco')) return 'This code link is unavailable.'
+    const target = model.getPositionAt(anchor.index)
+    if (window.matchMedia('(max-width: 767px)').matches) setChatOpen(false)
+    chatCodeDecoration.current?.set([{
+      range: new monaco.Range(target.lineNumber, 1, target.lineNumber, 1),
+      options: { isWholeLine: true, className: 'cc-chat-code-line' },
+    }])
+    editor.setPosition(target)
+    editor.revealLineInCenter(target.lineNumber)
+    editor.focus()
   }
 
   // ── Run code ──────────────────────────────────────────────────────────────
@@ -890,7 +933,7 @@ export default function Room({ theme }) {
       </div>
 
       {/* ── Main area ────────────────────────────────────────────────────── */}
-      <div data-main-content tabIndex={-1} role="main" className="flex-1 flex overflow-hidden">
+      <div data-main-content tabIndex={-1} role="main" className="relative flex-1 flex overflow-hidden">
 
         {/* Editor + output */}
         <div className="flex-1 flex flex-col overflow-hidden">
@@ -1026,59 +1069,17 @@ export default function Room({ theme }) {
           />
         )}
 
-        {/* ── Chat panel ───────────────────────────────────────────────── */}
-        {chatOpen && (
-          <div className="w-72 flex flex-col border-l border-dark-600 bg-dark-800 flex-shrink-0">
-            <div className="px-4 py-3 border-b border-dark-700 flex-shrink-0">
-              <h3 className="font-medium text-sm text-slate-200">Chat</h3>
-              <p className="text-xs text-slate-500">{users.length} user{users.length !== 1 ? 's' : ''} in room</p>
-            </div>
-
-            <div className="flex-1 overflow-y-auto px-3 py-3 space-y-2">
-              {messages.map(msg => (
-                <div key={msg.id}>
-                  {msg.type === 'system'
-                    ? <div className="text-center text-xs text-slate-600 py-1">{msg.text}</div>
-                    : (
-                      <div className={`flex flex-col ${msg.isMe ? 'items-end' : 'items-start'}`}>
-                        {!msg.isMe && <span className="text-xs text-slate-500 mb-0.5 px-1">{msg.username}</span>}
-                        <div className={`max-w-full rounded-lg px-3 py-2 text-xs break-words ${msg.isMe ? 'bg-yellow-400 text-black' : 'bg-dark-700 text-slate-200'}`}>
-                          {msg.message}
-                        </div>
-                      </div>
-                    )
-                  }
-                </div>
-              ))}
-              {typingUsers.length > 0 && (
-                <div className="text-xs text-slate-500 italic">
-                  {typingUsers.join(', ')} {typingUsers.length === 1 ? 'is' : 'are'} typing…
-                </div>
-              )}
-              <div ref={chatEndRef} />
-            </div>
-
-            <form onSubmit={handleSendMessage} className="flex gap-2 p-3 border-t border-dark-700 flex-shrink-0">
-              <input
-                type="text"
-                value={chatInput}
-                onChange={handleChatTyping}
-                placeholder="Type a message…"
-                aria-label="Type a message"
-                className="flex-1 bg-dark-700 border border-dark-500 rounded-lg px-3 py-2 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:border-accent-primary"
-                maxLength={500}
-              />
-              <button
-                type="submit"
-                disabled={!chatInput.trim()}
-                aria-label="Send message"
-                className="bg-accent-primary hover:bg-yellow-300 disabled:opacity-40 text-white px-3 py-2 rounded-lg transition-all text-xs"
-              >
-                →
-              </button>
-            </form>
-          </div>
-        )}
+        <RoomChat
+          open={chatOpen}
+          users={users}
+          messages={messages}
+          typingUsers={typingUsers}
+          onClose={() => setChatOpen(false)}
+          onTyping={handleChatTyping}
+          onSend={handleSendMessage}
+          onCaptureCode={captureChatCode}
+          onJumpToCode={jumpToChatCode}
+        />
       </div>
     </div>
   )

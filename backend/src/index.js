@@ -20,6 +20,7 @@ const executeRoutes = require('./routes/execute');
 const yjsManager = require('./services/yjsManager');
 const { WEB_RUNNER_LANGS } = require('./services/executionService');
 const { normalizeLang } = require('./services/langConfig');
+const { normalizeChatMessage } = require('./services/chatMessage');
 
 const app = express();
 app.disable('x-powered-by');
@@ -454,32 +455,34 @@ io.on('connection', (socket) => {
     socket.to(roomId).emit('cursor-update', { socketId: socket.id, username, position, selection });
   });
 
-  socket.on('chat-message', ({ roomId, message, pq, box } = {}) => {
-    if (!roomId || !socket.data?.roomId || socket.data.roomId !== roomId) return;
-    if (!checkSocketRateLimit(socket.id, 'chat-message', 10)) return;
+  socket.on('chat-message', (payload, reply) => {
+    const ack = typeof reply === 'function' ? reply : () => {};
+    const { roomId, pq, box } = payload || {};
+    if (!roomId || socket.data?.roomId !== roomId) return ack('Join the room before sending a message.');
+    if (!checkSocketRateLimit(socket.id, 'chat-message', 10)) return ack('Too many messages. Try again shortly.');
 
-    let rawMessage = message;
+    let rawMessage = payload;
     if (pq === true && box) {
-      if (!socket.pqKey) return;
+      if (!socket.pqKey) return ack('Reconnect to send this message.');
       try {
         const plain = pqCrypto.decryptBox(box, socket.pqKey, `codecollab-ws:${roomId}:chat-message`);
-        if (!plain) return;
-        rawMessage = JSON.parse(plain.toString('utf8'))?.message;
+        if (!plain) return ack('Could not read this message.');
+        rawMessage = JSON.parse(plain.toString('utf8'));
       } catch {
-        return;
+        return ack('Could not read this message.');
       }
     }
 
-    if (!rawMessage || typeof rawMessage !== 'string') return;
-    const sanitized = rawMessage.trim().slice(0, 500);
-    if (!sanitized) return;
+    const message = normalizeChatMessage(rawMessage);
+    if (!message) return ack('The message or attachment is invalid.');
 
     broadcastToRoom(roomId, 'chat-message', {
       socketId: socket.id,
       username,
-      message: sanitized,
+      ...message,
       timestamp: new Date().toISOString(),
     });
+    ack();
   });
 
   socket.on('typing', ({ roomId, isTyping } = {}) => {
