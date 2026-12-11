@@ -17,6 +17,7 @@ import { getLangIcon } from '../utils/icons'
 import { LANGUAGES, LANGUAGE_CONFIG, DEFAULT_CODE, getMonacoLang, getLangDisplay, getLanguagesByCategory, CATEGORIES } from '../utils/languages'
 import { completeKemHandshake, encryptBox, decryptBox, encryptJsonBox, decryptJsonBox, toBytes } from '../utils/pqCrypto'
 import usePageMeta from '../hooks/usePageMeta'
+import { attachmentBytes, cacheRoomImage, imageType, readRoomImages, rememberRoomImage } from '../utils/roomImages'
 
 loader.config({ monaco })
 
@@ -248,6 +249,7 @@ export default function Room({ theme }) {
     const retryTimers = new Set()
     let joined = false
     let joinSent = false
+    let restoredRoomImages = false
     let kemTimer = null
     let active = true
     const emitJoin = () => {
@@ -394,6 +396,11 @@ export default function Room({ theme }) {
     })
 
     socket.on('room-state', ({ name, language: serverLang, users: serverUsers, role: serverRole }) => {
+      if (!restoredRoomImages) {
+        restoredRoomImages = true
+        const cached = readRoomImages(user.id, roomId)
+        if (cached.length) setMessages(prev => [...cached, ...prev].slice(-100))
+      }
       setRoomName(name || 'Room')
       if (serverLang) {
         setLanguage(serverLang)
@@ -440,11 +447,19 @@ export default function Room({ theme }) {
       }
       const { username: sender, message, attachment, codeLink, timestamp, socketId } = msgData || {}
       if (!message && !attachment && !codeLink) return
-      setMessages(prev => [...prev.slice(-99), {
+      const entry = {
         type: 'chat', username: sender, message, attachment, codeLink, timestamp,
-        id: Date.now() + Math.random(),
+        id: `${Date.now()}-${crypto.randomUUID?.() ?? Math.random().toString(36).slice(2)}`,
         isMe: socketId === socket.id,
-      }])
+      }
+      const type = attachment && imageType(attachment)
+      if (type) {
+        const blob = new Blob([attachmentBytes(attachment.data)], { type })
+        entry.attachment = { name: attachment.name, type, blob }
+        rememberRoomImage(user.id, roomId, entry)
+        void cacheRoomImage(entry.id, blob)
+      }
+      setMessages(prev => [...prev.slice(-99), entry])
     })
 
     socket.on('typing-update', ({ username: typingName, isTyping, socketId }) => {

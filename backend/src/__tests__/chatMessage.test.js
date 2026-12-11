@@ -16,3 +16,11 @@ test('rejects oversized and corrupt files and invalid reference lines', () => {
   expect(normalizeChatMessage({ attachment: { name: 'bad.txt', data: '!!!' } })).toBeNull();
   expect(normalizeChatMessage({ codeLink: { line: 0, language: 'cpp', position: 'AA==' } })).toBeNull();
 });
+
+test('relays the image media type and drops other supplied media types', () => {
+  const attachment = { name: 'diagram', data: 'AA==' };
+  expect(normalizeChatMessage({ attachment: { ...attachment, type: 'image/AVIF' } })).toEqual({
+    message: '', attachment: { ...attachment, type: 'image/avif' },
+  });
+  expect(normalizeChatMessage({ attachment: { ...attachment, type: 'text/html' } })).toEqual({ message: '', attachment });
+});

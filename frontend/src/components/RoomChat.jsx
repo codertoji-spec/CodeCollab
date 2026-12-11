@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { LuArrowUp, LuDownload, LuFile, LuLink2, LuMessageSquare, LuPaperclip, LuX } from 'react-icons/lu'
+import { LuArrowUp, LuDownload, LuFile, LuImage, LuLink2, LuMessageSquare, LuPaperclip, LuX } from 'react-icons/lu'
 import { getLangDisplay } from '../utils/languages'
+import { attachmentBytes, imageType, loadRoomImage } from '../utils/roomImages'
 import './RoomChat.css'
 
 const MAX_FILE_SIZE = 256 * 1024
@@ -10,14 +11,47 @@ function codeLabel({ line, language }) {
   return language === 'cpp' ? `main.cpp:${line}` : `${getLangDisplay(language)} · line ${line}`
 }
 
-function downloadFile({ name, data }) {
-  const bytes = Uint8Array.from(atob(data), char => char.charCodeAt(0))
-  const url = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }))
+function downloadFile({ name, data, blob }) {
+  const url = URL.createObjectURL(new Blob([blob ?? attachmentBytes(data)], { type: 'application/octet-stream' }))
   const link = document.createElement('a')
   link.href = url
   link.download = name
   link.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+function RoomChatImage({ id, attachment }) {
+  const [image, setImage] = useState(null)
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    let url
+    async function showImage() {
+      const blob = attachment.blob ?? await loadRoomImage(id)
+      if (!active || !blob) return
+      url = URL.createObjectURL(blob)
+      setImage({ blob, url })
+    }
+    showImage()
+    return () => {
+      active = false
+      if (url) URL.revokeObjectURL(url)
+    }
+  }, [id, attachment.blob])
+
+  return (
+    <div className="room-chat-image">
+      {image && !failed && <img src={image.url} alt={attachment.name} loading="lazy" onError={() => setFailed(true)} />}
+      {image ? (
+        <button type="button" className="room-chat-chip" onClick={() => downloadFile({ name: attachment.name, blob: image.blob })} aria-label={`Download ${attachment.name}`}>
+          <LuImage aria-hidden="true" /><span>{attachment.name}{failed && ' · Preview unavailable'}</span><LuDownload aria-hidden="true" />
+        </button>
+      ) : (
+        <span className="room-chat-chip"><LuImage aria-hidden="true" /><span>{attachment.name} · Image unavailable on this device</span></span>
+      )}
+    </div>
+  )
 }
 
 export default function RoomChat({ open, users, messages, typingUsers, onClose, onTyping, onSend, onCaptureCode, onJumpToCode }) {
@@ -71,6 +105,8 @@ export default function RoomChat({ open, users, messages, typingUsers, onClose, 
         let binary = ''
         for (const byte of data) binary += String.fromCharCode(byte)
         payload.attachment = { name: file.name, data: btoa(binary) }
+        const type = imageType(file)
+        if (type) payload.attachment.type = type
       }
       await onSend(payload)
       setDraft('')
@@ -111,7 +147,9 @@ export default function RoomChat({ open, users, messages, typingUsers, onClose, 
               </div>
               {msg.message && <p>{msg.message}</p>}
               {msg.codeLink && <button type="button" className="room-chat-chip room-chat-code" onClick={() => jump(msg.codeLink)}><LuLink2 />{codeLabel(msg.codeLink)}</button>}
-              {msg.attachment && <button type="button" className="room-chat-chip" onClick={() => downloadFile(msg.attachment)} aria-label={`Download ${msg.attachment.name}`}><LuFile /><span>{msg.attachment.name}</span><LuDownload /></button>}
+              {msg.attachment && (msg.attachment.type
+                ? <RoomChatImage id={msg.id} attachment={msg.attachment} />
+                : <button type="button" className="room-chat-chip" onClick={() => downloadFile(msg.attachment)} aria-label={`Download ${msg.attachment.name}`}><LuFile /><span>{msg.attachment.name}</span><LuDownload /></button>)}
             </div>
           </article>)}
       </div>

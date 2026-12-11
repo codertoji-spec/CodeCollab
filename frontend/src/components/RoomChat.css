@@ -136,6 +136,16 @@
 .room-chat-code { background: var(--chat-anchor); color: var(--chat-accent); font-family: ui-monospace, monospace; }
 button.room-chat-chip:hover { border-color: var(--chat-muted); }
 
+.room-chat-image img {
+  display: block;
+  max-width: 100%;
+  max-height: 240px;
+  margin-top: 8px;
+  border: 1px solid var(--chat-edge);
+  border-radius: 8px;
+  object-fit: contain;
+}
+
 .room-chat-footer { flex: none; padding: 12px 16px; border-top: 1px solid var(--chat-edge); }
 .room-chat-status, .room-chat-notice { margin: 0 0 8px; font-size: 12px; color: var(--chat-muted); }
 .room-chat-notice { color: var(--chat-accent); }
