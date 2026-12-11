@@ -11,6 +11,7 @@ import { useAuth } from '../context/AuthContext'
 import VersionHistory from '../components/VersionHistory'
 import WorkspaceLoader from '../components/WorkspaceLoader'
 import PillNav from '../components/PillNav'
+import RoomTitle from '../components/RoomTitle'
 import RoomChat from '../components/RoomChat'
 import NotFound from './NotFound'
 import { getLangIcon } from '../utils/icons'
@@ -822,13 +823,7 @@ export default function Room({ theme }) {
       {/* ── Top bar ─────────────────────────────────────────────────────── */}
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2 glass-nav flex-shrink-0 relative z-50">
         <div className="flex items-center gap-3">
-          <div>
-            <h1 className="font-semibold text-slate-100 text-sm">{roomName}</h1>
-            <span className={`text-xs ${isEditor ? 'text-accent-green' : 'text-accent-yellow'}`}>
-              {isEditor ? 'Editor' : 'Viewer'}
-            </span>
-            {(isEditor || saveStatus.startsWith('Session ended')) && <span role="status" className="ml-2 text-xs text-slate-400">{saveStatus}</span>}
-          </div>
+          <RoomTitle name={roomName} isEditor={isEditor} saveStatus={saveStatus} theme={theme} />
 
           <div className="h-5 w-px bg-white/10 hidden sm:block" />
 
