@@ -378,3 +378,29 @@ PASS graceful shutdown retried a failed PostgreSQL write and restored the exact 
 - `npm test --prefix backend -- --runInBand`: 9 test suites, 75 tests passed (including `executionService.test.js` JDoodle failover and `runner: 'web'` tests).
 - `npm run build --prefix frontend`: production Vite client + SSR build succeeded.
 - Live health checks: `GET https://codecollab-gcgs.onrender.com/api/health` (`200`) and `GET https://codecollab-cpp-runner-8pty.onrender.com/health` (`200`, `37` languages).
+
+## 2026-12-11
+
+- **Language Selector & Interactive Web Runner Streaming (`c7ac9ed`, `30a54a8`, `80ab554`):**
+  - Narrowed the editor language selector (`frontend/src/utils/languages.js`) to the 37 languages supported by the self-hosted Web Runner while keeping the 8-account JDoodle failover intact in `backend/src/services/executionService.js`.
+  - Added WebSocket interactive runtime streaming (`/ws` in `cpp-web-runner/server.js`, relayed via `interactive-run-start`, `interactive-run-stdin`, `interactive-run-eof`, `interactive-run-kill`, and `interactive-run-event` in `backend/src/index.js`) so programs reading `stdin` at runtime accept live user input from the Output panel without duplicating echoed input into `stdout`.
+- **Site Chrome Cleanup (`948045c`, `dee562a`):**
+  - Removed the top `.site-bar` header from `frontend/src/components/SiteShell.jsx`, the floating `Back to top` button, and the redundant `Run on Web` button in `frontend/src/pages/Room.jsx` (leaving a single unified `▶ Run` action).
+- **Animated Workspace Loader & 404 Page (`23abd0f`–`756b18d`, `b3a3892`, `ace77ef`):**
+  - Replaced the plain `Loading workspace…` text with a concentric-rings SVG `WorkspaceLoader` (`frontend/src/components/WorkspaceLoader.jsx`) using CSS keyframe animations and `useReducedMotion()` support, and wired it into `App.jsx` `Suspense` and `PrivateRoute` fallbacks so no legacy loading text flashes during hydration.
+  - Replaced `frontend/src/pages/NotFound.jsx` with a large layered blurred `404` numerals design (`motion/react` + `useReducedMotion()`), and updated `Room.jsx` `socketError` handling so room-not-found errors render `<NotFound title="Workspace Not Found" description={socketError} />`.
+- **Room Top Bar (`PillNav`) & Language Dropdown (`96cc138`, `c5f50e0`):**
+  - Integrated React Bits `PillNav` (`frontend/src/components/PillNav.jsx`, `frontend/src/components/PillNav.css`) into the `Room.jsx` top bar and removed the `PQ-E2E` badge.
+  - Moved the language selector into the `PillNav` logo button with a smooth `AnimatePresence` dropdown.
+- **Unrestricted Self-Hosted Runner Routing (`673b0ed`):**
+  - Investigated Render `CodeCollab` (`srv-d7meure8bjmc738agvdg`) logs and `https://codecollab-cpp-runner-8pty.onrender.com/health` (`200`, `37` languages) after executions from non-`coder.toji@gmail.com` accounts routed to JDoodle.
+  - Removed the `coder.toji@gmail.com` email restriction in `frontend/src/pages/Room.jsx`, `backend/src/controllers/executeController.js`, and `backend/src/index.js` so all authenticated editors execute supported languages on the self-hosted Web Runner.
+- **Resizable Input/Output Panels & Full-Height Output Fix (`c2a1d11` + `site.css` fix):**
+  - Added pointer-drag vertical resize handles (`startPanelResize`, `inputHeight`, `outputHeight`) to both the Input (`stdin`) and Output panels in `frontend/src/pages/Room.jsx` (with `automaticLayout: true` in Monaco Editor).
+  - Removed the leftover `#site-content .h-screen { height: calc(100dvh - 3rem); }` and `#site-content header.sticky { top: 3rem; }` rules from `frontend/src/site.css` so `.editor-room` and the Output window fill the full `100dvh` viewport without a `3rem` black bar at the bottom.
+
+### Verification
+
+- `npm test --prefix backend`: 9 test suites, 75 tests passed.
+- `npm run build --prefix frontend`: production Vite client + SSR build succeeded (`✓ built in 26.08s`).
+- Live endpoint check: `GET https://codecollab-cpp-runner-8pty.onrender.com/health` returned `200` (`37` languages) after free-tier cold start.
