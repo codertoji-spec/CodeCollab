@@ -531,12 +531,6 @@ io.on('connection', (socket) => {
     const user = meta.users.get(socket.id);
     if (!user || user.role !== 'editor') return;
 
-    if (socket.verifiedUser?.email?.toLowerCase() !== 'coder.toji@gmail.com') {
-      socket.emit('interactive-run-event', { type: 'error', error: 'Run on Web is not enabled for this account.' });
-      socket.emit('interactive-run-event', { type: 'exit', exitCode: 1 });
-      return;
-    }
-
     const language = normalizeLang(rawLang);
     if (!language || !WEB_RUNNER_LANGS.has(language)) {
       socket.emit('interactive-run-event', { type: 'error', error: `Run on Web does not support ${rawLang || 'this language'} yet.` });

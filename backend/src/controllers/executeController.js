@@ -17,8 +17,6 @@ const pool = require('../config/db');
 const executionService = require('../services/executionService');
 const { LANGS, normalizeLang } = require('../services/langConfig');
 
-const WEB_RUNNER_ALLOWED_EMAIL = 'coder.toji@gmail.com';
-
 const executeCode = async (req, res) => {
   const { code, stdin, roomId } = req.body;
   const rawLang = req.body.language;
@@ -38,9 +36,6 @@ const executeCode = async (req, res) => {
       error: `Unsupported language: ${language}`,
       supported: Object.keys(LANGS),
     });
-  }
-  if (runner === 'web' && req.user?.email?.toLowerCase() !== WEB_RUNNER_ALLOWED_EMAIL) {
-    return res.status(403).json({ error: 'Run on Web is not enabled for this account.' });
   }
   if (runner === 'web' && !executionService.WEB_RUNNER_LANGS.has(language)) {
     return res.status(400).json({ error: `Run on Web does not support ${language} yet. Use Run (JDoodle) instead.` });

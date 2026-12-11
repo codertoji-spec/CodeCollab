@@ -78,7 +78,7 @@ export default function Room({ theme }) {
   const [roomName, setRoomName] = useState('')
   const [role, setRole] = useState('viewer')
   const isEditor = role === 'editor'
-  const canUseWebRunner = user?.email?.toLowerCase() === 'coder.toji@gmail.com'
+  const canUseWebRunner = true
 
   const isEditorRef = useRef(isEditor)
   isEditorRef.current = isEditor
