@@ -109,6 +109,8 @@ export default function Room({ theme }) {
   const [pqReady, setPqReady] = useState(false)
   const [socketError, setSocketError] = useState(null)
   const [langDropdownOpen, setLangDropdownOpen] = useState(false)
+  const [inputHeight, setInputHeight] = useState(110)
+  const [outputHeight, setOutputHeight] = useState(220)
 
   // ── Refs ──────────────────────────────────────────────────────────────────
   const socketRef = useRef(null)
@@ -658,6 +660,30 @@ export default function Room({ theme }) {
     socketRef.current?.emit('interactive-run-kill')
   }
 
+  const startPanelResize = (e, currentHeight, setHeight, minH, maxH) => {
+    e.preventDefault()
+    const startY = e.clientY
+    const startHeight = currentHeight
+    const prevUserSelect = document.body.style.userSelect
+    document.body.style.userSelect = 'none'
+
+    const onMove = (moveEvent) => {
+      const delta = startY - moveEvent.clientY
+      setHeight(Math.min(maxH, Math.max(minH, startHeight + delta)))
+    }
+
+    const onUp = () => {
+      document.body.style.userSelect = prevUserSelect
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
+    }
+
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onUp)
+  }
+
   // ── Render ────────────────────────────────────────────────────────────────
   const printSource = useRef(null)
   useEffect(() => {
@@ -843,8 +869,20 @@ export default function Room({ theme }) {
 
           {/* Stdin input (shown for JDoodle runs; Web Runner uses live runtime input in Output) */}
           {isEditor && !(canUseWebRunner && WEB_RUNNER_LANGS.has(language)) && (
-            <div className="border-t border-dark-600 bg-dark-800 flex-shrink-0">
-              <div className="flex items-center justify-between px-4 py-1.5 border-b border-dark-700">
+            <div
+              className="border-t border-dark-600 bg-dark-800 flex-shrink-0 flex flex-col relative"
+              style={{ height: `${inputHeight}px` }}
+            >
+              <div
+                role="separator"
+                aria-orientation="horizontal"
+                aria-label="Resize input panel"
+                onPointerDown={(e) => startPanelResize(e, inputHeight, setInputHeight, 76, Math.max(200, Math.floor(window.innerHeight * 0.5)))}
+                className="group h-2 -mt-1 w-full cursor-row-resize flex items-center justify-center flex-shrink-0 touch-none"
+              >
+                <span className="w-10 h-0.5 rounded-full bg-dark-500 group-hover:bg-sky-400 transition-colors" />
+              </div>
+              <div className="flex items-center justify-between px-4 py-1.5 border-b border-dark-700 flex-shrink-0">
                 <span className="text-xs font-medium text-slate-400 uppercase tracking-wide">Input (stdin)</span>
                 {!stdin && (
                   <span className="text-[11px] text-yellow-500/80">
@@ -856,15 +894,26 @@ export default function Room({ theme }) {
                 value={stdin}
                 onChange={e => setStdin(e.target.value)}
                 placeholder="Enter input here before clicking Run (e.g. 1011)..."
-                className="w-full bg-transparent px-4 py-2 font-mono text-xs text-slate-200 resize-none focus:outline-none placeholder-slate-600"
-                rows={3}
+                className="w-full flex-1 bg-transparent px-4 py-2 font-mono text-xs text-slate-200 resize-none focus:outline-none placeholder-slate-600 overflow-auto"
               />
             </div>
           )}
 
           {/* Output panel */}
           {output && (
-            <div className="border-t border-dark-600 bg-dark-800 flex-shrink-0 flex flex-col" style={{ maxHeight: '240px' }}>
+            <div
+              className="border-t border-dark-600 bg-dark-800 flex-shrink-0 flex flex-col relative"
+              style={{ height: `${outputHeight}px` }}
+            >
+              <div
+                role="separator"
+                aria-orientation="horizontal"
+                aria-label="Resize output panel"
+                onPointerDown={(e) => startPanelResize(e, outputHeight, setOutputHeight, 110, Math.max(260, Math.floor(window.innerHeight * 0.7)))}
+                className="group h-2 -mt-1 w-full cursor-row-resize flex items-center justify-center flex-shrink-0 touch-none"
+              >
+                <span className="w-10 h-0.5 rounded-full bg-dark-500 group-hover:bg-sky-400 transition-colors" />
+              </div>
               <div className="flex items-center justify-between px-4 py-2 border-b border-dark-700 flex-shrink-0">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-medium text-slate-400 uppercase tracking-wide">Output</span>
