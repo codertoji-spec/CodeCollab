@@ -508,7 +508,7 @@ io.on('connection', (socket) => {
       runner: result.runner === 'web' ? 'web' : result.runner === 'jdoodle' ? 'jdoodle' : undefined,
     };
 
-    io.to(roomId).emit('execution-result', safeResult);
+    socket.to(roomId).emit('execution-result', safeResult);
   });
 
   const closeInteractiveRunner = () => {

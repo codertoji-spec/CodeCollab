@@ -111,6 +111,9 @@ export default function Room({ theme }) {
   const [langDropdownOpen, setLangDropdownOpen] = useState(false)
   const [outputHeight, setOutputHeight] = useState(220)
   const usesBatchInput = !WEB_RUNNER_LANGS.has(language) || language === 'brainfuck'
+  const transcript = output?.transcript
+  const promptStart = interactivePhase === 'running' && transcript ? transcript.lastIndexOf('\n') + 1 : transcript?.length
+  const consolePrompt = transcript?.slice(promptStart)
 
   // ── Refs ──────────────────────────────────────────────────────────────────
   const socketRef = useRef(null)
@@ -134,7 +137,7 @@ export default function Room({ theme }) {
 
   useEffect(() => {
     const consoleBody = consoleRef.current
-    if (consoleBody && interactiveRunning) consoleBody.scrollTop = consoleBody.scrollHeight
+    if (consoleBody && (interactiveRunning || output?.transcript !== undefined)) consoleBody.scrollTop = consoleBody.scrollHeight
   }, [output, interactivePhase, interactiveRunning])
 
   // ── Helpers ───────────────────────────────────────────────────────────────
@@ -297,7 +300,8 @@ export default function Room({ theme }) {
       pqKeyRef.current = null
       setPqReady(false)
       if (interactiveRef.current) {
-        setOutput({ ...interactiveRef.current, error: 'Connection lost. Run again after reconnecting.', exitCode: null, runner: 'web' })
+        const error = 'Connection lost. Run again after reconnecting.'
+        setOutput({ ...interactiveRef.current, transcript: `${interactiveRef.current.transcript}\n${error}`, exitCode: null, runner: 'web' })
         interactiveRef.current = null
         setRunningRunner(null)
         setInteractiveRunning(false)
@@ -470,22 +474,23 @@ export default function Room({ theme }) {
         }
         if (msg.error) {
           interactiveRef.current.error += (interactiveRef.current.error ? '\n' : '') + msg.error
+          interactiveRef.current.transcript += msg.error
         }
         setOutput({ ...interactiveRef.current, exitCode: msg.exitCode ?? null, runner: 'web' })
         return
       }
-      if (msg.type === 'stdout') {
-        interactiveRef.current.output += msg.data || ''
-        setOutput({ ...interactiveRef.current, exitCode: null, runner: 'web' })
-        return
-      }
-      if (msg.type === 'stderr') {
-        interactiveRef.current.error += msg.data || ''
+      if (msg.type === 'stdout' || msg.type === 'stderr') {
+        const data = msg.data || ''
+        const stream = msg.type === 'stdout' ? 'output' : 'error'
+        interactiveRef.current[stream] += data
+        interactiveRef.current.transcript += data
         setOutput({ ...interactiveRef.current, exitCode: null, runner: 'web' })
         return
       }
       if (msg.type === 'error') {
-        interactiveRef.current.error += (interactiveRef.current.error ? '\n' : '') + (msg.error || 'Execution error')
+        const error = msg.error || 'Execution error'
+        interactiveRef.current.error += (interactiveRef.current.error ? '\n' : '') + error
+        interactiveRef.current.transcript += (interactiveRef.current.transcript ? '\n' : '') + error
         setOutput({ ...interactiveRef.current, exitCode: 1, runner: 'web' })
         return
       }
@@ -493,15 +498,16 @@ export default function Room({ theme }) {
         setInteractiveRunning(false)
         setInteractivePhase('')
         setRunningRunner(null)
+        const { transcript, ...streams } = interactiveRef.current
         const finalResult = {
-          ...interactiveRef.current,
+          ...streams,
           exitCode: msg.exitCode ?? null,
           signal: msg.signal || null,
           stopped: msg.stopped === true,
           runner: 'web',
         }
         interactiveRef.current = null
-        setOutput(current => current ? finalResult : null)
+        setOutput(current => current ? { ...finalResult, transcript } : null)
         if (!finalResult.stopped) socketRef.current?.emit('execution-result', { roomId, result: finalResult })
       }
     })
@@ -631,12 +637,12 @@ export default function Room({ theme }) {
         setOutput({ output: '', error: 'Connection lost. Run again after reconnecting.', exitCode: null, runner: 'web' })
         return
       }
-      interactiveRef.current = { output: '', error: '', compilerMessage: '' }
+      interactiveRef.current = { output: '', error: '', compilerMessage: '', transcript: '' }
       setRunningRunner('web')
       setInteractiveRunning(true)
       setInteractivePhase('compiling')
       setRuntimeInput('')
-      setOutput({ output: '', error: '', compilerMessage: '', exitCode: null, runner: 'web' })
+      setOutput({ ...interactiveRef.current, exitCode: null, runner: 'web' })
       socketRef.current.emit('interactive-run-start', { roomId, language, code })
       return
     }
@@ -669,8 +675,12 @@ export default function Room({ theme }) {
       runCode(WEB_RUNNER_LANGS.has(language) ? 'web' : 'jdoodle')
       return
     }
-    if (interactivePhase !== 'running' || !socketRef.current?.connected) return
-    socketRef.current.emit('interactive-run-stdin', { data: `${runtimeInput}\n` })
+    if (interactivePhase !== 'running' || !interactiveRef.current || !socketRef.current?.connected) return
+    const data = `${runtimeInput}\n`
+    interactiveRef.current.transcript += data
+    const transcript = interactiveRef.current.transcript
+    setOutput(current => current && { ...current, transcript })
+    socketRef.current.emit('interactive-run-stdin', { data })
     setRuntimeInput('')
     runtimeInputRef.current?.focus()
   }
@@ -963,13 +973,15 @@ export default function Room({ theme }) {
               <div ref={consoleRef} className="flex-1 min-h-0 overflow-auto px-4 py-3 font-mono text-xs text-slate-200">
                 {output && <pre className="whitespace-pre-wrap [overflow-wrap:anywhere]">
                   {output.compilerMessage && <span className="text-yellow-400">{output.compilerMessage}{'\n'}</span>}
-                  {output.output && <span>{output.output}</span>}
-                  {output.error && <span className="text-red-400">{output.error}</span>}
-                  {!output.compilerMessage && !output.output && !output.error && !interactiveRunning && <span className="text-slate-500">(no output)</span>}
+                  {transcript === undefined ? <>
+                    {output.output && <span>{output.output}</span>}
+                    {output.error && <span className="text-red-400">{output.error}</span>}
+                  </> : transcript.slice(0, promptStart)}
+                  {!output.compilerMessage && !output.output && !output.error && !transcript && !interactiveRunning && <span className="text-slate-500">(no output)</span>}
                 </pre>}
                 {isEditor && (interactivePhase === 'running' || (usesBatchInput && !runningRunner)) && (
-                  <form onSubmit={handleSendRuntimeInput} className="flex items-start gap-2">
-                    <span aria-hidden="true" className="text-sky-400">&gt;</span>
+                  <form onSubmit={handleSendRuntimeInput} className={`flex items-start ${consolePrompt ? '' : 'gap-2'}`}>
+                    <span aria-hidden={!consolePrompt} className={consolePrompt ? 'max-w-[60%] whitespace-pre-wrap [overflow-wrap:anywhere]' : 'text-sky-400'}>{consolePrompt || '>'}</span>
                     <textarea
                       ref={runtimeInputRef}
                       aria-label="Console input"
@@ -982,7 +994,7 @@ export default function Room({ theme }) {
                       placeholder={interactiveRunning ? 'Enter to send · Shift+Enter for a new line' : 'Enter to run · Shift+Enter for a new line'}
                       className="min-w-0 flex-1 resize-none bg-transparent text-slate-100 placeholder-slate-400 focus-visible:outline focus-visible:outline-1 focus-visible:outline-sky-400"
                     />
-                    <button type="submit" className="text-sky-300 hover:text-white">{interactiveRunning ? 'Send' : 'Run'}</button>
+                    <button type="submit" className="ml-2 text-sky-300 hover:text-white">{interactiveRunning ? 'Send' : 'Run'}</button>
                   </form>
                 )}
               </div>
