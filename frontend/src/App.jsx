@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import SiteShell from './components/SiteShell'
+import WorkspaceLoader from './components/WorkspaceLoader'
 import Help from './pages/Help'
 import { Routes, Route, Navigate, useParams } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
@@ -16,19 +17,12 @@ import NotFound from './pages/NotFound'
 const Room = lazy(() => import('./pages/Room'))
 function Workspace({ theme }) {
   const { roomId } = useParams()
-  return <Suspense fallback={<p role="status">Loading editor…</p>}><Room key={roomId} theme={theme} /></Suspense>
+  return <Suspense fallback={<WorkspaceLoader />}><Room key={roomId} theme={theme} /></Suspense>
 }
 
 const PrivateRoute = ({ children }) => {
   const { user, loading } = useAuth()
-  if (loading) return (
-    <div className="min-h-screen bg-dark-900 flex items-center justify-center">
-      <div className="flex flex-col items-center gap-3">
-        <div className="w-8 h-8 border-2 border-accent-primary border-t-transparent rounded-full animate-spin" />
-        <span className="text-slate-400 font-mono text-sm">Loading CodeCollab...</span>
-      </div>
-    </div>
-  )
+  if (loading) return <WorkspaceLoader />
   return user ? children : <Navigate to="/login" replace />
 }
 
