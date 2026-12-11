@@ -456,7 +456,17 @@ export default function Room({ theme }) {
 
     socket.on('execution-result', (result) => {
       if (interactiveRef.current) return
-      setOutput(result)
+      setOutput(current => {
+        // Older backends also send the shared result back to the runner's tab.
+        if (current?.transcript !== undefined && result.runner === current.runner &&
+            result.exitCode === current.exitCode && result.signal === current.signal &&
+            result.output === current.output.slice(0, 100_000) &&
+            result.error === current.error.slice(0, 10_000) &&
+            result.compilerMessage === current.compilerMessage.slice(0, 50_000)) {
+          return current
+        }
+        return result
+      })
       setRunningRunner(null)
       setInteractiveRunning(false)
       setInteractivePhase('')
