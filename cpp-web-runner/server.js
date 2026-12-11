@@ -583,9 +583,7 @@ async function runInteractiveSession(ws, { language = 'cpp', code, stdin = '' })
 
   const cleanup = async () => {
     if (timer) clearTimeout(timer);
-    if (child && !child.killed) {
-      try { child.kill('SIGKILL'); } catch {}
-    }
+    if (child?.connected) child.disconnect();
     await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
   };
 
@@ -635,7 +633,7 @@ async function runInteractiveSession(ws, { language = 'cpp', code, stdin = '' })
     const prlimitArgs = buildPrlimitArgs(spec, runCmd, runArgs);
 
     await new Promise((resolve) => {
-      child = spawn('prlimit', prlimitArgs, {
+      child = spawn(process.execPath, [path.join(__dirname, 'runtime.js'), ...prlimitArgs], {
         cwd: tmpDir,
         uid: NOBODY_UID,
         gid: NOBODY_GID,
@@ -644,21 +642,24 @@ async function runInteractiveSession(ws, { language = 'cpp', code, stdin = '' })
           HOME: '/tmp',
           JAVA_TOOL_OPTIONS: '-Xmx128m',
         },
-        stdio: ['pipe', 'pipe', 'pipe'],
+        stdio: ['pipe', 'pipe', 'pipe', 'ipc'],
       });
 
       let totalBytes = 0;
       let truncated = false;
       let timedOut = false;
+      let stopping = false;
+      let runSignal = null;
 
-      const resetIdleOrWallTimer = () => {
-        if (timer) clearTimeout(timer);
-        timer = setTimeout(() => {
-          timedOut = true;
-          try { child.kill('SIGKILL'); } catch {}
-        }, INTERACTIVE_TIMEOUT_MS);
+      const stop = () => {
+        if (stopping || !child.connected) return;
+        stopping = true;
+        child.send('stop', () => {});
       };
-      resetIdleOrWallTimer();
+      timer = setTimeout(() => {
+        timedOut = true;
+        stop();
+      }, INTERACTIVE_TIMEOUT_MS);
 
       const forwardChunk = (type, chunk) => {
         if (truncated) return;
@@ -666,7 +667,7 @@ async function runInteractiveSession(ws, { language = 'cpp', code, stdin = '' })
         if (remaining <= 0) {
           truncated = true;
           sendWs(ws, { type: 'stdout', data: '\n[Output truncated at 256 KB]' });
-          try { child.kill('SIGKILL'); } catch {}
+          stop();
           return;
         }
         const slice = chunk.length > remaining ? chunk.subarray(0, remaining) : chunk;
@@ -675,13 +676,14 @@ async function runInteractiveSession(ws, { language = 'cpp', code, stdin = '' })
         if (chunk.length > remaining) {
           truncated = true;
           sendWs(ws, { type: 'stdout', data: '\n[Output truncated at 256 KB]' });
-          try { child.kill('SIGKILL'); } catch {}
+          stop();
         }
       };
 
       child.stdout.on('data', (chunk) => forwardChunk('stdout', chunk));
       child.stderr.on('data', (chunk) => forwardChunk('stderr', chunk));
       child.stdin.on('error', () => {});
+      child.on('message', ({ signal }) => { runSignal = signal; });
 
       if (typeof stdin === 'string' && stdin.length > 0) {
         child.stdin.write(stdin);
@@ -695,14 +697,12 @@ async function runInteractiveSession(ws, { language = 'cpp', code, stdin = '' })
           } else if (msg.type === 'eof' && child.stdin.writable) {
             child.stdin.end();
           } else if (msg.type === 'kill') {
-            try { child.kill('SIGKILL'); } catch {}
+            stop();
           }
         } catch {}
       });
 
-      ws.on('close', () => {
-        try { child.kill('SIGKILL'); } catch {}
-      });
+      ws.once('close', stop);
 
       child.on('error', (err) => {
         sendWs(ws, { type: 'stderr', data: err.message });
@@ -714,10 +714,11 @@ async function runInteractiveSession(ws, { language = 'cpp', code, stdin = '' })
         if (timedOut) {
           sendWs(ws, { type: 'stderr', data: '\nExecution timed out (30s interactive limit)' });
         }
+        const finalSignal = runSignal || signal;
         sendWs(ws, {
           type: 'exit',
-          exitCode: Number.isInteger(code) ? code : null,
-          signal: signal || null,
+          exitCode: finalSignal ? null : code,
+          signal: finalSignal || null,
         });
         resolve();
       });

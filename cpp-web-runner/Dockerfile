@@ -45,7 +45,7 @@ WORKDIR /app
 COPY package.json ./
 RUN npm install --omit=dev
 
-COPY server.js ./
+COPY server.js runtime.js ./
 
 ENV PORT=7860
 EXPOSE 7860

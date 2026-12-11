@@ -109,8 +109,8 @@ export default function Room({ theme }) {
   const [pqReady, setPqReady] = useState(false)
   const [socketError, setSocketError] = useState(null)
   const [langDropdownOpen, setLangDropdownOpen] = useState(false)
-  const [inputHeight, setInputHeight] = useState(110)
   const [outputHeight, setOutputHeight] = useState(220)
+  const usesBatchInput = !WEB_RUNNER_LANGS.has(language) || language === 'brainfuck'
 
   // ── Refs ──────────────────────────────────────────────────────────────────
   const socketRef = useRef(null)
@@ -124,8 +124,18 @@ export default function Room({ theme }) {
   const colorCounterRef = useRef(0)
   const typingTimeout = useRef(null)
   const chatEndRef = useRef(null)
-  const interactiveRef = useRef({ output: '', error: '', compilerMessage: '' })
+  const interactiveRef = useRef(null)
   const runtimeInputRef = useRef(null)
+  const consoleRef = useRef(null)
+
+  useEffect(() => {
+    if (interactivePhase === 'running') runtimeInputRef.current?.focus()
+  }, [interactivePhase])
+
+  useEffect(() => {
+    const consoleBody = consoleRef.current
+    if (consoleBody && interactiveRunning) consoleBody.scrollTop = consoleBody.scrollHeight
+  }, [output, interactivePhase, interactiveRunning])
 
   // ── Helpers ───────────────────────────────────────────────────────────────
   /**
@@ -286,6 +296,13 @@ export default function Room({ theme }) {
       joinSent = false
       pqKeyRef.current = null
       setPqReady(false)
+      if (interactiveRef.current) {
+        setOutput({ ...interactiveRef.current, error: 'Connection lost. Run again after reconnecting.', exitCode: null, runner: 'web' })
+        interactiveRef.current = null
+        setRunningRunner(null)
+        setInteractiveRunning(false)
+        setInteractivePhase('')
+      }
       if (kemTimer) {
         clearTimeout(kemTimer)
         kemTimer = null
@@ -434,6 +451,7 @@ export default function Room({ theme }) {
     })
 
     socket.on('execution-result', (result) => {
+      if (interactiveRef.current) return
       setOutput(result)
       setRunningRunner(null)
       setInteractiveRunning(false)
@@ -441,12 +459,9 @@ export default function Room({ theme }) {
     })
 
     socket.on('interactive-run-event', (msg) => {
-      if (!msg || typeof msg !== 'object') return
+      if (!interactiveRef.current || !msg || typeof msg !== 'object') return
       if (msg.type === 'status') {
         setInteractivePhase(msg.phase || '')
-        if (msg.phase === 'running') {
-          setTimeout(() => runtimeInputRef.current?.focus(), 20)
-        }
         return
       }
       if (msg.type === 'compiled') {
@@ -482,10 +497,12 @@ export default function Room({ theme }) {
           ...interactiveRef.current,
           exitCode: msg.exitCode ?? null,
           signal: msg.signal || null,
+          stopped: msg.stopped === true,
           runner: 'web',
         }
-        setOutput(finalResult)
-        socketRef.current?.emit('execution-result', { roomId, result: finalResult })
+        interactiveRef.current = null
+        setOutput(current => current ? finalResult : null)
+        if (!finalResult.stopped) socketRef.current?.emit('execution-result', { roomId, result: finalResult })
       }
     })
 
@@ -609,14 +626,18 @@ export default function Room({ theme }) {
     if (runner === 'web' && (!canUseWebRunner || !WEB_RUNNER_LANGS.has(language))) return
     const code = getCode()
 
-    if (runner === 'web' && socketRef.current?.connected) {
+    if (runner === 'web' && !usesBatchInput) {
+      if (!socketRef.current?.connected) {
+        setOutput({ output: '', error: 'Connection lost. Run again after reconnecting.', exitCode: null, runner: 'web' })
+        return
+      }
       interactiveRef.current = { output: '', error: '', compilerMessage: '' }
       setRunningRunner('web')
       setInteractiveRunning(true)
       setInteractivePhase('compiling')
       setRuntimeInput('')
       setOutput({ output: '', error: '', compilerMessage: '', exitCode: null, runner: 'web' })
-      socketRef.current.emit('interactive-run-start', { roomId, language, code, stdin })
+      socketRef.current.emit('interactive-run-start', { roomId, language, code })
       return
     }
 
@@ -644,15 +665,25 @@ export default function Room({ theme }) {
 
   const handleSendRuntimeInput = (e) => {
     e.preventDefault()
-    if (!interactiveRunning) return
-    const line = `${runtimeInput}\n`
-    socketRef.current?.emit('interactive-run-stdin', { data: line })
+    if (usesBatchInput && !interactiveRunning) {
+      runCode(WEB_RUNNER_LANGS.has(language) ? 'web' : 'jdoodle')
+      return
+    }
+    if (interactivePhase !== 'running' || !socketRef.current?.connected) return
+    socketRef.current.emit('interactive-run-stdin', { data: `${runtimeInput}\n` })
     setRuntimeInput('')
+    runtimeInputRef.current?.focus()
+  }
+
+  const handleConsoleKeyDown = (e) => {
+    if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return
+    handleSendRuntimeInput(e)
   }
 
   const handleSendEof = () => {
-    if (!interactiveRunning) return
+    if (interactivePhase !== 'running') return
     socketRef.current?.emit('interactive-run-eof')
+    setInteractivePhase('finishing')
   }
 
   const handleStopRun = () => {
@@ -867,41 +898,10 @@ export default function Room({ theme }) {
             />
           </div>
 
-          {/* Stdin input (shown for JDoodle runs; Web Runner uses live runtime input in Output) */}
-          {isEditor && !(canUseWebRunner && WEB_RUNNER_LANGS.has(language)) && (
-            <div
-              className="border-t border-dark-600 bg-dark-800 flex-shrink-0 flex flex-col relative"
-              style={{ height: `${inputHeight}px` }}
-            >
-              <div
-                role="separator"
-                aria-orientation="horizontal"
-                aria-label="Resize input panel"
-                onPointerDown={(e) => startPanelResize(e, inputHeight, setInputHeight, 76, Math.max(200, Math.floor(window.innerHeight * 0.5)))}
-                className="group h-2 -mt-1 w-full cursor-row-resize flex items-center justify-center flex-shrink-0 touch-none"
-              >
-                <span className="w-10 h-0.5 rounded-full bg-dark-500 group-hover:bg-sky-400 transition-colors" />
-              </div>
-              <div className="flex items-center justify-between px-4 py-1.5 border-b border-dark-700 flex-shrink-0">
-                <span className="text-xs font-medium text-slate-400 uppercase tracking-wide">Input (stdin)</span>
-                {!stdin && (
-                  <span className="text-[11px] text-yellow-500/80">
-                    Required for programs with cin / scanf / input()
-                  </span>
-                )}
-              </div>
-              <textarea
-                value={stdin}
-                onChange={e => setStdin(e.target.value)}
-                placeholder="Enter input here before clicking Run (e.g. 1011)..."
-                className="w-full flex-1 bg-transparent px-4 py-2 font-mono text-xs text-slate-200 resize-none focus:outline-none placeholder-slate-600 overflow-auto"
-              />
-            </div>
-          )}
-
           {/* Output panel */}
-          {output && (
+          {(output || (isEditor && usesBatchInput)) && (
             <div
+              aria-label="Output console"
               className="border-t border-dark-600 bg-dark-800 flex-shrink-0 flex flex-col relative"
               style={{ height: `${outputHeight}px` }}
             >
@@ -917,7 +917,7 @@ export default function Room({ theme }) {
               <div className="flex items-center justify-between px-4 py-2 border-b border-dark-700 flex-shrink-0">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-medium text-slate-400 uppercase tracking-wide">Output</span>
-                  <span
+                  {output && <span
                     className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${
                       output.runner === 'web'
                         ? 'bg-sky-500/10 border-sky-500/30 text-sky-300'
@@ -925,14 +925,17 @@ export default function Room({ theme }) {
                     }`}
                   >
                     {output.runner === 'web' ? 'Runner: Web' : 'Runner: JDoodle'}
-                  </span>
+                  </span>}
                   {interactiveRunning && (
                     <span className="text-[11px] text-sky-300 animate-pulse">
-                      {interactivePhase === 'compiling' ? 'Compiling…' : 'Running — type input below'}
+                      {interactivePhase === 'compiling' ? 'Compiling…' : 'Running…'}
                     </span>
                   )}
                 </div>
                 <div className="flex items-center gap-3">
+                  {interactivePhase === 'running' && (
+                    <button type="button" onClick={handleSendEof} title="End input" className="text-xs text-slate-300 hover:text-white">EOF</button>
+                  )}
                   {interactiveRunning ? (
                     <button
                       onClick={handleStopRun}
@@ -940,12 +943,12 @@ export default function Room({ theme }) {
                     >
                       Stop
                     </button>
-                  ) : (
+                  ) : output && (
                     <span className={`text-xs ${output.exitCode === 0 ? 'text-accent-green' : 'text-accent-red'}`}>
-                      {output.exitCode == null ? 'Exit code unavailable' : `Exit: ${output.exitCode}`}
+                      {output.stopped ? 'Stopped' : output.exitCode == null ? 'Exit code unavailable' : `Exit: ${output.exitCode}`}
                     </span>
                   )}
-                  <button
+                  {output && <button
                     onClick={() => {
                       if (interactiveRunning) handleStopRun()
                       setOutput(null)
@@ -954,42 +957,35 @@ export default function Room({ theme }) {
                     className="text-slate-500 hover:text-slate-200 text-sm"
                   >
                     ×
-                  </button>
+                  </button>}
                 </div>
               </div>
-              <pre className="px-4 py-3 font-mono text-xs text-slate-200 whitespace-pre-wrap overflow-auto flex-1">
-                {output.compilerMessage && <span className="text-yellow-400">{output.compilerMessage}{'\n'}</span>}
-                {output.output && <span>{output.output}</span>}
-                {output.error && <span className="text-red-400">{output.error}</span>}
-                {!output.compilerMessage && !output.output && !output.error && !interactiveRunning && <span className="text-slate-500">(no output)</span>}
-              </pre>
-              {interactiveRunning && interactivePhase !== 'compiling' && (
-                <form onSubmit={handleSendRuntimeInput} className="flex items-center gap-2 px-4 py-2 border-t border-dark-700 bg-dark-900/60 flex-shrink-0">
-                  <span className="font-mono text-xs text-sky-400">&gt;</span>
-                  <input
-                    ref={runtimeInputRef}
-                    type="text"
-                    value={runtimeInput}
-                    onChange={e => setRuntimeInput(e.target.value)}
-                    placeholder="Type runtime input and press Enter..."
-                    className="flex-1 bg-transparent font-mono text-xs text-slate-100 placeholder-slate-500 focus:outline-none"
-                  />
-                  <button
-                    type="submit"
-                    className="text-[11px] px-2.5 py-1 rounded bg-sky-600 hover:bg-sky-500 text-white font-medium transition-colors"
-                  >
-                    Send
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleSendEof}
-                    title="Send EOF (Ctrl+D)"
-                    className="text-[11px] px-2 py-1 rounded bg-dark-700 hover:bg-dark-600 text-slate-300 transition-colors"
-                  >
-                    EOF
-                  </button>
-                </form>
-              )}
+              <div ref={consoleRef} className="flex-1 min-h-0 overflow-auto px-4 py-3 font-mono text-xs text-slate-200">
+                {output && <pre className="whitespace-pre-wrap [overflow-wrap:anywhere]">
+                  {output.compilerMessage && <span className="text-yellow-400">{output.compilerMessage}{'\n'}</span>}
+                  {output.output && <span>{output.output}</span>}
+                  {output.error && <span className="text-red-400">{output.error}</span>}
+                  {!output.compilerMessage && !output.output && !output.error && !interactiveRunning && <span className="text-slate-500">(no output)</span>}
+                </pre>}
+                {isEditor && (interactivePhase === 'running' || (usesBatchInput && !runningRunner)) && (
+                  <form onSubmit={handleSendRuntimeInput} className="flex items-start gap-2">
+                    <span aria-hidden="true" className="text-sky-400">&gt;</span>
+                    <textarea
+                      ref={runtimeInputRef}
+                      aria-label="Console input"
+                      aria-keyshortcuts="Enter Shift+Enter"
+                      value={interactiveRunning ? runtimeInput : stdin}
+                      onChange={e => (interactiveRunning ? setRuntimeInput : setStdin)(e.target.value)}
+                      onKeyDown={handleConsoleKeyDown}
+                      maxLength={9999}
+                      rows={Math.min(5, (interactiveRunning ? runtimeInput : stdin).split('\n').length)}
+                      placeholder={interactiveRunning ? 'Enter to send · Shift+Enter for a new line' : 'Enter to run · Shift+Enter for a new line'}
+                      className="min-w-0 flex-1 resize-none bg-transparent text-slate-100 placeholder-slate-400 focus-visible:outline focus-visible:outline-1 focus-visible:outline-sky-400"
+                    />
+                    <button type="submit" className="text-sky-300 hover:text-white">{interactiveRunning ? 'Send' : 'Run'}</button>
+                  </form>
+                )}
+              </div>
             </div>
           )}
         </div>

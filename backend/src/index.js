@@ -626,6 +626,7 @@ io.on('connection', (socket) => {
 
   socket.on('interactive-run-kill', () => {
     closeInteractiveRunner();
+    socket.emit('interactive-run-event', { type: 'exit', exitCode: null, stopped: true });
   });
 
   socket.on('leave-room', async ({ roomId } = {}) => {
