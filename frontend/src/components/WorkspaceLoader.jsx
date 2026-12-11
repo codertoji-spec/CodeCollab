@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 
 const STAGES = [
   'Connecting to room…',
@@ -9,15 +8,7 @@ const STAGES = [
   'Preparing editor…',
 ]
 
-const RINGS = [
-  { r: 50, stroke: '#facc15', width: 2.5, dash: '180 140', duration: 3, reverse: false },
-  { r: 39, stroke: '#10b981', width: 2.5, dash: '140 110', duration: 2.4, reverse: true },
-  { r: 28, stroke: '#38bdf8', width: 2.5, dash: '95 90', duration: 1.9, reverse: false },
-  { r: 16, stroke: '#e2e8f0', width: 2, dash: '50 60', duration: 1.5, reverse: true },
-]
-
 export default function WorkspaceLoader({ message }) {
-  const reducedMotion = useReducedMotion()
   const [stageIndex, setStageIndex] = useState(0)
 
   useEffect(() => {
@@ -34,67 +25,84 @@ export default function WorkspaceLoader({ message }) {
     <div
       role="status"
       aria-live="polite"
-      className="h-screen w-full bg-dark-900 flex flex-col items-center justify-center px-4"
+      className="h-screen w-full bg-[#0b0b12] flex flex-col items-center justify-center p-6 text-slate-100"
     >
-      <motion.div
-        initial={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-        className="flex flex-col items-center text-center"
+      <style>{`
+        @keyframes ccRingSpin {
+          0% { transform: rotate(0deg); }
+          100% { transform: rotate(360deg); }
+        }
+        .cc-ring {
+          transform-box: view-box;
+          transform-origin: 60px 60px;
+          animation: ccRingSpin 3s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+        }
+        .cc-ring-rev {
+          transform-box: view-box;
+          transform-origin: 60px 60px;
+          animation: ccRingSpin 2.4s cubic-bezier(0.65, 0, 0.35, 1) infinite reverse;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .cc-ring, .cc-ring-rev {
+            animation: none;
+          }
+        }
+      `}</style>
+
+      <svg viewBox="0 0 120 120" className="w-28 h-28 mb-4" fill="none" aria-hidden="true">
+        <circle
+          cx="60"
+          cy="60"
+          r="50"
+          stroke="#facc15"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeDasharray="180 140"
+          className="cc-ring"
+        />
+        <circle
+          cx="60"
+          cy="60"
+          r="39"
+          stroke="#10b981"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeDasharray="140 110"
+          className="cc-ring-rev"
+        />
+        <circle
+          cx="60"
+          cy="60"
+          r="28"
+          stroke="#38bdf8"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeDasharray="95 90"
+          className="cc-ring"
+          style={{ animationDuration: '1.9s' }}
+        />
+        <circle
+          cx="60"
+          cy="60"
+          r="16"
+          stroke="#e2e8f0"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeDasharray="50 60"
+          className="cc-ring-rev"
+          style={{ animationDuration: '1.5s' }}
+        />
+      </svg>
+
+      <div className="text-sm font-semibold text-slate-100">Loading workspace</div>
+      <div className="text-xs font-mono text-slate-400 mt-1 mb-4">{statusText}</div>
+
+      <Link
+        to="/dashboard"
+        className="text-xs text-slate-500 hover:text-slate-200 transition-colors"
       >
-        {/* Concentric SVG Rings */}
-        <svg viewBox="0 0 120 120" className="w-28 h-28 mb-5" fill="none" aria-hidden="true">
-          {RINGS.map((ring) => (
-            <motion.circle
-              key={ring.r}
-              cx="60"
-              cy="60"
-              r={ring.r}
-              stroke={ring.stroke}
-              strokeWidth={ring.width}
-              strokeLinecap="round"
-              strokeDasharray={ring.dash}
-              style={{ transformOrigin: '60px 60px' }}
-              animate={
-                reducedMotion
-                  ? { opacity: [0.45, 0.95, 0.45] }
-                  : { rotate: ring.reverse ? -360 : 360 }
-              }
-              transition={
-                reducedMotion
-                  ? { duration: 1.8, repeat: Infinity, ease: 'easeInOut' }
-                  : { duration: ring.duration, repeat: Infinity, ease: [0.65, 0, 0.35, 1] }
-              }
-            />
-          ))}
-        </svg>
-
-        <h2 className="text-base font-semibold text-slate-100 tracking-tight mb-1">
-          Loading workspace
-        </h2>
-
-        <div className="h-5 flex items-center justify-center overflow-hidden mb-4">
-          <AnimatePresence mode="wait">
-            <motion.p
-              key={statusText}
-              initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
-              transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-              className="text-xs font-mono text-slate-400"
-            >
-              {statusText}
-            </motion.p>
-          </AnimatePresence>
-        </div>
-
-        <Link
-          to="/dashboard"
-          className="text-xs text-slate-500 hover:text-slate-200 transition-colors"
-        >
-          ← Back to Dashboard
-        </Link>
-      </motion.div>
+        ← Back to Dashboard
+      </Link>
     </div>
   )
 }
