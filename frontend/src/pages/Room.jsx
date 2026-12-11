@@ -11,6 +11,7 @@ import { useAuth } from '../context/AuthContext'
 import VersionHistory from '../components/VersionHistory'
 import WorkspaceLoader from '../components/WorkspaceLoader'
 import PillNav from '../components/PillNav'
+import NotFound from './NotFound'
 import { getLangIcon } from '../utils/icons'
 import { LANGUAGES, LANGUAGE_CONFIG, DEFAULT_CODE, getMonacoLang, getLangDisplay, getLanguagesByCategory, CATEGORIES } from '../utils/languages'
 import { completeKemHandshake, encryptBox, decryptBox, encryptJsonBox, decryptJsonBox, toBytes } from '../utils/pqCrypto'
@@ -666,6 +667,9 @@ export default function Room({ theme }) {
   }, [getCode])
 
   if (socketError) {
+    if (socketError.toLowerCase().includes('not found')) {
+      return <NotFound title="Workspace Not Found" description={socketError} />
+    }
     return (
       <div className="h-screen bg-dark-900 flex items-center justify-center">
         <div className="text-center">
