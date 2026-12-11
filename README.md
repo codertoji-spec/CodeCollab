@@ -325,6 +325,7 @@ JDOODLE_CLIENT_SECRET_1=...
 EXEC_TIMEOUT_MS=15000
 
 # Optional — Self-hosted Web Runner (37 languages)
+# CPP_WEB_RUNNER_ENABLED=false  # Pause the self-hosted Web Runner
 CPP_WEB_RUNNER_URL=https://codecollab-cpp-runner-8pty.onrender.com
 CPP_WEB_RUNNER_SECRET=...
 CPP_WEB_RUNNER_TIMEOUT_MS=40000

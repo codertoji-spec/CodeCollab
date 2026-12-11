@@ -4,14 +4,17 @@ Standalone Dockerized execution service supporting **37 languages** (C++, C, Jav
 
 ## Security & Isolation
 
-- Runs each submission in an isolated temporary directory removed in `finally`.
+- Creates a temporary directory for each submission and attempts to remove it after the job.
 - Executes user code as `nobody` (`uid`/`gid` `65534`) under `prlimit` CPU/process/memory caps.
 - Enforces a 30s compile timeout, 5s wall-clock execution kill timeout, and 256 KB output cap.
 - Stores **zero** database, JWT, or OAuth secrets.
 
+Compilation and execution currently share the service container. Separate per-job filesystem and network isolation still needs to be implemented.
+
 ## Environment Variables
 
-- `RUNNER_SECRET`: Shared secret required in the `X-Runner-Secret` header on `POST /run`.
+- `CPP_WEB_RUNNER_ENABLED`: Set to `false` to pause the runner. The runner is available by default when the backend has its URL and secret and the runner has a matching secret.
+- `RUNNER_SECRET`: Shared secret required in the `X-Runner-Secret` header for batch and interactive runs.
 - `PORT`: HTTP port (defaults to `7860`; Render injects `PORT` automatically).
 
 ## Endpoints

@@ -36,12 +36,14 @@
     "passport-local": "^1.0.0",
     "pg": "^8.11.3",
     "socket.io": "^4.7.2",
-    "uuid": "^9.0.0",
     "ws": "^8.23.2",
     "yjs": "^13.6.15"
   },
   "devDependencies": {
     "jest": "^29.7.0",
     "nodemon": "^3.0.1"
+  },
+  "overrides": {
+    "ws": "$ws"
   }
 }

@@ -80,9 +80,9 @@ const ALIASES = {
 };
 
 const normalizeLang = (lang) => {
-  if (!lang) return null;
-  const k = String(lang).trim().toLowerCase();
-  return ALIASES[k] || k;
+  if (typeof lang !== 'string') return null;
+  const k = lang.trim().toLowerCase();
+  return Object.hasOwn(ALIASES, k) ? ALIASES[k] : k;
 };
 
 module.exports = { LANGS, normalizeLang };

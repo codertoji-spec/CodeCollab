@@ -150,14 +150,36 @@ describe('executionService JDoodle Failover', () => {
   });
 });
 
+test('Execution capacity is shared across requests and released when a run ends', () => {
+  const { reserveRun } = executionService;
+  const reservations = [];
+  try {
+    const first = reserveRun('editor');
+    expect(typeof first).toBe('function');
+    reservations.push(first);
+    expect(reserveRun('editor')).toBeNull();
+    for (let index = 0; index < 7; index++) reservations.push(reserveRun(`editor-${index}`));
+    expect(reservations.every(release => typeof release === 'function')).toBe(true);
+    expect(reserveRun('another-editor')).toBeNull();
+    reservations.pop()();
+    const next = reserveRun('another-editor');
+    expect(typeof next).toBe('function');
+    reservations.push(next);
+  } finally {
+    reservations.forEach(release => release?.());
+  }
+});
+
 describe('executionService C++ Web Runner (runner: "web")', () => {
   const originalUrl = process.env.CPP_WEB_RUNNER_URL;
   const originalSecret = process.env.CPP_WEB_RUNNER_SECRET;
+  const originalEnabled = process.env.CPP_WEB_RUNNER_ENABLED;
 
   beforeEach(() => {
     jest.clearAllMocks();
     delete process.env.CPP_WEB_RUNNER_URL;
     delete process.env.CPP_WEB_RUNNER_SECRET;
+    delete process.env.CPP_WEB_RUNNER_ENABLED;
   });
 
   afterAll(() => {
@@ -165,6 +187,8 @@ describe('executionService C++ Web Runner (runner: "web")', () => {
     else delete process.env.CPP_WEB_RUNNER_URL;
     if (originalSecret !== undefined) process.env.CPP_WEB_RUNNER_SECRET = originalSecret;
     else delete process.env.CPP_WEB_RUNNER_SECRET;
+    if (originalEnabled !== undefined) process.env.CPP_WEB_RUNNER_ENABLED = originalEnabled;
+    else delete process.env.CPP_WEB_RUNNER_ENABLED;
   });
 
   it('Returns clean error when CPP_WEB_RUNNER_URL is not configured', async () => {
@@ -176,7 +200,19 @@ describe('executionService C++ Web Runner (runner: "web")', () => {
 
     expect(result.runner).toBe('web');
     expect(result.exitCode).toBe(1);
-    expect(result.error).toContain('CPP_WEB_RUNNER_URL is missing');
+    expect(result.error).toContain('Web Runner is unavailable');
+    expect(https.request).not.toHaveBeenCalled();
+    expect(http.request).not.toHaveBeenCalled();
+  });
+
+  it('Honors an explicit pause even when its URL and secret are configured', async () => {
+    process.env.CPP_WEB_RUNNER_URL = 'https://runner.example.com';
+    process.env.CPP_WEB_RUNNER_SECRET = 'fixture-secret';
+    process.env.CPP_WEB_RUNNER_ENABLED = 'false';
+
+    const result = await executionService.run({ language: 'cpp', code: 'int main() {}', runner: 'web' });
+
+    expect(result.error).toContain('Web Runner is unavailable');
     expect(https.request).not.toHaveBeenCalled();
     expect(http.request).not.toHaveBeenCalled();
   });

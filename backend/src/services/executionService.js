@@ -247,12 +247,24 @@ const WEB_RUNNER_LANGS = new Set([
   'pascal', 'cobol', 'prolog', 'sql', 'brainfuck',
 ]);
 
+function webRunnerAvailable() {
+  return process.env.CPP_WEB_RUNNER_ENABLED !== 'false' &&
+    Boolean(process.env.CPP_WEB_RUNNER_URL?.trim() && process.env.CPP_WEB_RUNNER_SECRET?.trim());
+}
+
+const activeRuns = new Set();
+
+function reserveRun(userId) {
+  if (activeRuns.size >= 8 || activeRuns.has(userId)) return null;
+  activeRuns.add(userId);
+  return () => activeRuns.delete(userId);
+}
+
 async function runOnWeb({ language = 'cpp', code, stdin = '' }) {
-  const baseUrl = (process.env.CPP_WEB_RUNNER_URL || '').trim().replace(/\/+$/, '');
-  if (!baseUrl) {
+  if (!webRunnerAvailable()) {
     return {
       output: '',
-      error: 'Web Runner is not configured (CPP_WEB_RUNNER_URL is missing). Use the standard Run button (JDoodle) instead.',
+      error: 'Web Runner is unavailable.',
       compilerMessage: '',
       exitCode: 1,
       signal: null,
@@ -260,6 +272,7 @@ async function runOnWeb({ language = 'cpp', code, stdin = '' }) {
     };
   }
 
+  const baseUrl = process.env.CPP_WEB_RUNNER_URL.trim().replace(/\/+$/, '');
   const endpoint = baseUrl.endsWith('/run') ? baseUrl : `${baseUrl}/run`;
   const secret = process.env.CPP_WEB_RUNNER_SECRET || '';
 
@@ -313,8 +326,8 @@ async function run({ language, code, stdin = '', runner = 'jdoodle' }) {
     return runOnWeb({ language, code, stdin });
   }
 
+  if (!Object.hasOwn(LANG_MAP, language)) throw new Error(`Unsupported language: ${language}`);
   const lang = LANG_MAP[language];
-  if (!lang) throw new Error(`Unsupported language: ${language}`);
 
   if (ACCOUNTS.length === 0) {
     return { 
@@ -373,4 +386,4 @@ async function run({ language, code, stdin = '', runner = 'jdoodle' }) {
   };
 }
 
-module.exports = { run, _ACCOUNTS: ACCOUNTS, WEB_RUNNER_LANGS };
+module.exports = { run, _ACCOUNTS: ACCOUNTS, WEB_RUNNER_LANGS, webRunnerAvailable, reserveRun };

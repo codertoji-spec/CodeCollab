@@ -23,15 +23,13 @@ const executeCode = async (req, res) => {
   const language = normalizeLang(rawLang);
   const runner = req.body.runner === 'web' ? 'web' : 'jdoodle';
 
-  console.log(`[Execute] lang="${rawLang}" → normalized="${language}" runner="${runner}"`);
-
   if (!code || !language) {
     return res.status(400).json({ error: 'code and language required' });
   }
   if (typeof code !== 'string' || code.length > 100_000) {
     return res.status(400).json({ error: 'code must be a string up to 100000 chars' });
   }
-  if (!LANGS[language]) {
+  if (!Object.hasOwn(LANGS, language)) {
     return res.status(400).json({
       error: `Unsupported language: ${language}`,
       supported: Object.keys(LANGS),
@@ -60,6 +58,12 @@ const executeCode = async (req, res) => {
     }
   }
 
+  if (runner === 'web' && !executionService.webRunnerAvailable()) {
+    return res.status(503).json({ error: 'Web Runner is unavailable.' });
+  }
+  const releaseRun = executionService.reserveRun(req.user.id);
+  if (!releaseRun) return res.status(429).json({ error: 'Execution is busy. Try again shortly.' });
+
   try {
     const result = await executionService.run({
       language,
@@ -71,6 +75,8 @@ const executeCode = async (req, res) => {
   } catch (err) {
     console.error('[Execute] internal error:', err.message);
     return res.status(500).json({ error: 'Code execution failed. Try again.' });
+  } finally {
+    releaseRun();
   }
 };
 

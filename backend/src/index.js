@@ -18,7 +18,7 @@ const authRoutes = require('./routes/auth');
 const roomRoutes = require('./routes/rooms');
 const executeRoutes = require('./routes/execute');
 const yjsManager = require('./services/yjsManager');
-const { WEB_RUNNER_LANGS } = require('./services/executionService');
+const { WEB_RUNNER_LANGS, webRunnerAvailable, reserveRun } = require('./services/executionService');
 const { normalizeLang } = require('./services/langConfig');
 const { normalizeChatMessage } = require('./services/chatMessage');
 
@@ -257,6 +257,12 @@ const clearAutoSnapshot = (roomId) => {
 
 // ── Socket event handlers ─────────────────────────────────────────────────────
 io.on('connection', (socket) => {
+  const onObjectEvent = (name, handler) => {
+    socket.on(name, (payload, reply) => {
+      const object = payload && typeof payload === 'object' && !Array.isArray(payload) ? payload : {};
+      handler(object, typeof payload === 'function' ? payload : reply);
+    });
+  };
   // verifiedUser is guaranteed by middleware — no client spoofing possible
   const { id: userId, username } = socket.verifiedUser;
   const expiryTimer = setTimeout(() => {
@@ -282,7 +288,7 @@ io.on('connection', (socket) => {
     }
   }
 
-  socket.on('pq-kem-exchange', ({ cipherText } = {}, callback) => {
+  onObjectEvent('pq-kem-exchange', ({ cipherText }, callback) => {
     const ack = typeof callback === 'function' ? callback : () => {};
     if (!checkSocketRateLimit(socket.id, 'pq-kem-exchange', 5)) return ack('rate_limited');
     if (!socket.pqChallenge || !cipherText) return ack('rejected');
@@ -306,6 +312,9 @@ io.on('connection', (socket) => {
       const { roomId } = payload;
       if (!roomId || typeof roomId !== 'string' || roomId.trim().length === 0) {
         return socket.emit('join-error', { message: 'Valid room ID required.' });
+      }
+      if (!checkSocketRateLimit(socket.id, 'join-room', 5)) {
+        return socket.emit('join-error', { message: 'Too many join requests. Try again shortly.' });
       }
 
       // 1. Verify that the room actually exists
@@ -331,6 +340,7 @@ io.on('connection', (socket) => {
       // 3. Handle previous room cleanup if switching rooms on the same socket
       if (socket.data?.roomId && socket.data.roomId !== roomId) {
         const oldRoomId = socket.data.roomId;
+        closeInteractiveRunner();
         socket.leave(oldRoomId);
         const oldMeta = roomMeta[oldRoomId];
         if (oldMeta) {
@@ -357,7 +367,7 @@ io.on('connection', (socket) => {
       const meta = getOrCreateMeta(roomId, roomLang);
 
       meta.users.set(socket.id, { userId, username, role: actualRole, socketId: socket.id });
-      socket.data = { roomId, userId, username, role: actualRole };
+      Object.assign(socket.data, { roomId, userId, username, role: actualRole });
 
       // Start auto-snapshot timer for this room
       scheduleAutoSnapshot(roomId);
@@ -388,7 +398,7 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('yjs-update', ({ roomId, update, pq, box } = {}, callback) => {
+  onObjectEvent('yjs-update', ({ roomId, update, pq, box }, callback) => {
     const acknowledge = typeof callback === 'function' ? callback : () => {};
     // 1. Verify socket is joined to this room
     if (!roomId || !socket.data?.roomId || socket.data.roomId !== roomId) return acknowledge('rejected');
@@ -423,10 +433,11 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('language-change', ({ roomId, language } = {}) => {
+  onObjectEvent('language-change', ({ roomId, language }) => {
     // 1. Verify socket is in room
     if (!roomId || !socket.data?.roomId || socket.data.roomId !== roomId) return;
     if (!language || typeof language !== 'string') return;
+    if (!checkSocketRateLimit(socket.id, 'language-change', 5)) return;
 
     const meta = roomMeta[roomId];
     if (!meta) return;
@@ -447,7 +458,7 @@ io.on('connection', (socket) => {
       .catch(err => console.error('[DB] Error updating room language:', err.message));
   });
 
-  socket.on('cursor-move', ({ roomId, position, selection } = {}) => {
+  onObjectEvent('cursor-move', ({ roomId, position, selection }) => {
     if (!roomId || !socket.data?.roomId || socket.data.roomId !== roomId) return;
     if (!checkSocketRateLimit(socket.id, 'cursor-move', 60)) return;
 
@@ -485,16 +496,17 @@ io.on('connection', (socket) => {
     ack();
   });
 
-  socket.on('typing', ({ roomId, isTyping } = {}) => {
+  onObjectEvent('typing', ({ roomId, isTyping }) => {
     if (!roomId || !socket.data?.roomId || socket.data.roomId !== roomId) return;
     if (!checkSocketRateLimit(socket.id, 'typing', 20)) return;
 
     socket.to(roomId).emit('typing-update', { socketId: socket.id, username, isTyping: Boolean(isTyping) });
   });
 
-  socket.on('execution-result', ({ roomId, result } = {}) => {
+  onObjectEvent('execution-result', ({ roomId, result }) => {
     // Prevent client-spoofed execution results: only editors joined to this room can broadcast
     if (!roomId || !socket.data?.roomId || socket.data.roomId !== roomId) return;
+    if (!checkSocketRateLimit(socket.id, 'execution-result', 5)) return;
     const meta = roomMeta[roomId];
     if (!meta) return;
     const user = meta.users.get(socket.id);
@@ -507,7 +519,7 @@ io.on('connection', (socket) => {
       error: typeof result.error === 'string' ? result.error.slice(0, 10_000) : '',
       compilerMessage: typeof result.compilerMessage === 'string' ? result.compilerMessage.slice(0, 50_000) : '',
       exitCode: Number.isInteger(result.exitCode) ? result.exitCode : null,
-      signal: result.signal || null,
+      signal: typeof result.signal === 'string' ? result.signal.slice(0, 32) : null,
       runner: result.runner === 'web' ? 'web' : result.runner === 'jdoodle' ? 'jdoodle' : undefined,
     };
 
@@ -527,7 +539,7 @@ io.on('connection', (socket) => {
     }
   };
 
-  socket.on('interactive-run-start', ({ roomId, language: rawLang, code, stdin = '' } = {}) => {
+  onObjectEvent('interactive-run-start', ({ roomId, language: rawLang, code, stdin = '' }) => {
     if (!roomId || !socket.data?.roomId || socket.data.roomId !== roomId) return;
     const meta = roomMeta[roomId];
     if (!meta) return;
@@ -536,7 +548,7 @@ io.on('connection', (socket) => {
 
     const language = normalizeLang(rawLang);
     if (!language || !WEB_RUNNER_LANGS.has(language)) {
-      socket.emit('interactive-run-event', { type: 'error', error: `Run on Web does not support ${rawLang || 'this language'} yet.` });
+      socket.emit('interactive-run-event', { type: 'error', error: 'Run on Web does not support this language.' });
       socket.emit('interactive-run-event', { type: 'exit', exitCode: 1 });
       return;
     }
@@ -546,16 +558,16 @@ io.on('connection', (socket) => {
       return;
     }
 
-    const baseUrl = (process.env.CPP_WEB_RUNNER_URL || '').trim().replace(/\/+$/, '');
-    if (!baseUrl) {
-      socket.emit('interactive-run-event', { type: 'error', error: 'Web Runner is not configured (CPP_WEB_RUNNER_URL is missing).' });
+    if (!webRunnerAvailable()) {
+      socket.emit('interactive-run-event', { type: 'error', error: 'Web Runner is unavailable.' });
       socket.emit('interactive-run-event', { type: 'exit', exitCode: 1 });
       return;
     }
 
     let wsUrl;
     try {
-      const parsed = new URL(baseUrl);
+      const parsed = new URL(process.env.CPP_WEB_RUNNER_URL.trim());
+      if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error('Invalid runner protocol');
       parsed.protocol = parsed.protocol === 'https:' ? 'wss:' : 'ws:';
       parsed.pathname = `${parsed.pathname.replace(/\/+$/, '')}/ws`;
       wsUrl = parsed.toString();
@@ -565,14 +577,28 @@ io.on('connection', (socket) => {
       return;
     }
 
-    closeInteractiveRunner();
-
-    const ws = new WebSocket(wsUrl, {
-      headers: { 'X-Runner-Secret': process.env.CPP_WEB_RUNNER_SECRET || '' },
-      handshakeTimeout: 15_000,
-    });
+    const releaseRun = reserveRun(userId);
+    if (!releaseRun) {
+      socket.emit('interactive-run-event', { type: 'error', error: 'Execution is busy. Try again shortly.' });
+      socket.emit('interactive-run-event', { type: 'exit', exitCode: 1 });
+      return;
+    }
+    let ws;
+    try {
+      ws = new WebSocket(wsUrl, {
+        headers: { 'X-Runner-Secret': process.env.CPP_WEB_RUNNER_SECRET },
+        handshakeTimeout: 15_000,
+        maxPayload: 512 * 1024,
+      });
+    } catch {
+      releaseRun();
+      socket.emit('interactive-run-event', { type: 'error', error: 'Web Runner connection failed.' });
+      socket.emit('interactive-run-event', { type: 'exit', exitCode: 1 });
+      return;
+    }
     socket.data.interactiveRunnerWs = ws;
     let exited = false;
+    const deadline = setTimeout(() => ws.terminate(), 80_000);
 
     ws.on('open', () => {
       if (socket.data.interactiveRunnerWs !== ws) return;
@@ -603,6 +629,8 @@ io.on('connection', (socket) => {
     });
 
     ws.on('close', () => {
+      clearTimeout(deadline);
+      releaseRun();
       if (socket.data.interactiveRunnerWs === ws) {
         socket.data.interactiveRunnerWs = null;
         if (!exited) {
@@ -613,9 +641,10 @@ io.on('connection', (socket) => {
     });
   });
 
-  socket.on('interactive-run-stdin', ({ data } = {}) => {
+  onObjectEvent('interactive-run-stdin', ({ data }) => {
     const ws = socket.data?.interactiveRunnerWs;
-    if (ws && ws.readyState === WebSocket.OPEN && typeof data === 'string') {
+    if (ws && ws.readyState === WebSocket.OPEN && typeof data === 'string' &&
+        ws.bufferedAmount < 64 * 1024 && checkSocketRateLimit(socket.id, 'interactive-run-stdin', 10)) {
       ws.send(JSON.stringify({ type: 'stdin', data: data.slice(0, 10_000) }));
     }
   });
@@ -632,9 +661,9 @@ io.on('connection', (socket) => {
     socket.emit('interactive-run-event', { type: 'exit', exitCode: null, stopped: true });
   });
 
-  socket.on('leave-room', async ({ roomId } = {}) => {
-    closeInteractiveRunner();
+  onObjectEvent('leave-room', async ({ roomId }) => {
     if (!roomId || !socket.data?.roomId || socket.data.roomId !== roomId) return;
+    closeInteractiveRunner();
     const meta = roomMeta[roomId];
     if (meta) {
       meta.users.delete(socket.id);

@@ -8,6 +8,7 @@ const { WebSocketServer } = require('ws');
 
 const PORT = parseInt(process.env.PORT || '7860', 10);
 const RUNNER_SECRET = process.env.RUNNER_SECRET || '';
+const RUNNER_ENABLED = process.env.CPP_WEB_RUNNER_ENABLED !== 'false' && Boolean(RUNNER_SECRET.trim());
 
 const COMPILE_TIMEOUT_MS = 30_000;
 const RUN_TIMEOUT_MS = 5_000;
@@ -743,8 +744,8 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'POST' && urlPath === '/run') {
-    if (!RUNNER_SECRET) {
-      return sendJson(res, 503, { error: 'RUNNER_SECRET is not configured on this runner' });
+    if (!RUNNER_ENABLED) {
+      return sendJson(res, 503, { error: 'Web Runner is disabled.' });
     }
 
     if (!verifySecret(req.headers['x-runner-secret'])) {
@@ -778,7 +779,7 @@ const server = http.createServer(async (req, res) => {
   return sendJson(res, 404, { error: 'Not found' });
 });
 
-const wss = new WebSocketServer({ noServer: true });
+const wss = new WebSocketServer({ noServer: true, maxPayload: 1024 * 1024 });
 
 server.on('upgrade', (req, socket, head) => {
   const urlPath = (req.url || '/').split('?')[0];
@@ -788,7 +789,12 @@ server.on('upgrade', (req, socket, head) => {
     return;
   }
 
-  if (!RUNNER_SECRET || !verifySecret(req.headers['x-runner-secret'])) {
+  if (!RUNNER_ENABLED) {
+    socket.end('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
+    return;
+  }
+
+  if (!verifySecret(req.headers['x-runner-secret'])) {
     socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
     socket.destroy();
     return;
@@ -802,6 +808,8 @@ server.on('upgrade', (req, socket, head) => {
         ws.close();
       }
     }, 5_000);
+    ws.on('error', () => ws.terminate());
+    ws.once('close', () => clearTimeout(startTimer));
 
     ws.once('message', (raw) => {
       started = true;

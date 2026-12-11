@@ -81,7 +81,6 @@ export default function Room({ theme }) {
   const [roomName, setRoomName] = useState('')
   const [role, setRole] = useState('viewer')
   const isEditor = role === 'editor'
-  const canUseWebRunner = true
 
   const isEditorRef = useRef(isEditor)
   isEditorRef.current = isEditor
@@ -112,7 +111,8 @@ export default function Room({ theme }) {
   const [socketError, setSocketError] = useState(null)
   const [langDropdownOpen, setLangDropdownOpen] = useState(false)
   const [outputHeight, setOutputHeight] = useState(220)
-  const usesBatchInput = !WEB_RUNNER_LANGS.has(language) || language === 'brainfuck'
+  const runner = WEB_RUNNER_LANGS.has(language) ? 'web' : 'jdoodle'
+  const usesBatchInput = runner === 'jdoodle' || language === 'brainfuck'
   const transcript = output?.transcript
   const promptStart = interactivePhase === 'running' && transcript ? transcript.lastIndexOf('\n') + 1 : transcript?.length
   const consolePrompt = transcript?.slice(promptStart)
@@ -702,9 +702,8 @@ export default function Room({ theme }) {
   }
 
   // ── Run code ──────────────────────────────────────────────────────────────
-  const runCode = async (runner = 'jdoodle') => {
+  const runCode = async () => {
     if (!isEditor || runningRunner) return
-    if (runner === 'web' && (!canUseWebRunner || !WEB_RUNNER_LANGS.has(language))) return
     const code = getCode()
 
     if (runner === 'web' && !usesBatchInput) {
@@ -747,7 +746,7 @@ export default function Room({ theme }) {
   const handleSendRuntimeInput = (e) => {
     e.preventDefault()
     if (usesBatchInput && !interactiveRunning) {
-      runCode(WEB_RUNNER_LANGS.has(language) ? 'web' : 'jdoodle')
+      runCode()
       return
     }
     if (interactivePhase !== 'running' || !interactiveRef.current || !socketRef.current?.connected) return
@@ -891,7 +890,7 @@ export default function Room({ theme }) {
                 }
                 navigate('/dashboard')
               } else if (item.id === 'run') {
-                runCode(canUseWebRunner && WEB_RUNNER_LANGS.has(language) ? 'web' : 'jdoodle')
+                runCode()
               } else if (item.id === 'copy') {
                 try {
                   await navigator.clipboard.writeText(getCode())
