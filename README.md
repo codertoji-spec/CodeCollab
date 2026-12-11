@@ -242,7 +242,7 @@ Run `npm --prefix frontend run build` to produce public assets in `frontend/dist
 
 ## Finding pages and workspace help
 
-Use **Search & help** in the sticky header to find pages or answers about invitations, recovery and saved work. **Menu** includes project contact and cookie preferences. Use **Light** or **Dark** to change the site and editor theme on this browser. Printing a room uses the complete current source.
+Use **Search & help** in the sticky header to find pages or answers about invitations, recovery and saved work. Find project contact details in Help and change optional analytics in [Cookie preferences](https://code-collab-woad.vercel.app/privacy). Use **Light** or **Dark** to change the site and editor theme on this browser. Printing a room uses the complete current source.
 
 Optional public-page analytics stays off until enabled. Visitors can withdraw consent from the same menu. Site search covers page descriptions and FAQ entries. Private room contents stay outside the search index.
 

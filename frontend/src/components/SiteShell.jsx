@@ -22,6 +22,7 @@ export default function SiteShell({ children }) {
   const lastView = useRef(null)
   const content = useRef(null)
   const declineButton = useRef(null)
+  const preferencesTrigger = useRef(null)
   useEffect(() => {
     if (preferences) {
       declineButton.current.focus({ preventScroll: true })
@@ -49,6 +50,12 @@ export default function SiteShell({ children }) {
     localStorage.setItem('cc_analytics', next)
     setChoice(next)
     setPreferences(false)
+    preferencesTrigger.current?.focus()
+    preferencesTrigger.current = null
+  }
+  function openPreferences(event) {
+    preferencesTrigger.current = event.currentTarget
+    setPreferences(true)
   }
   return <>
     <a className="skip-site" href="#site-content" onClick={skipNavigation}>Skip to content</a>
@@ -56,6 +63,6 @@ export default function SiteShell({ children }) {
       <span>Allow optional analytics to measure public page visits and campaign links?</span>
       <button ref={declineButton} onClick={() => choose('deny')}>Decline</button><button onClick={() => choose('allow')}>Allow analytics</button>
     </section>}
-    <div id="site-content" ref={content} tabIndex={-1}>{children}</div>
+    <div id="site-content" ref={content} tabIndex={-1}>{children(openPreferences)}</div>
   </>
 }

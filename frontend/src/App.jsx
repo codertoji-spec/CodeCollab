@@ -41,19 +41,19 @@ function App() {
   return (
     <AuthProvider>
 
-        <SiteShell theme={theme} setTheme={setTheme}><Routes>
+        <SiteShell>{openCookiePreferences => <Routes>
           <Route path="/help" element={<Help />} />
           <Route path="/" element={<Landing />} />
           <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
           <Route path="/reset-password" element={<PublicRoute><ResetPassword /></PublicRoute>} />
           <Route path="/setup-username" element={<SetupUsername />} />
-          <Route path="/privacy" element={<PrivacyPolicy />} />
+          <Route path="/privacy" element={<PrivacyPolicy openCookiePreferences={openCookiePreferences} />} />
           <Route path="/auth/google/success" element={<GoogleSuccess />} />
           <Route path="/dashboard" element={<PrivateRoute><Dashboard /></PrivateRoute>} />
           <Route path="/my-rooms" element={<PrivateRoute><MyRooms /></PrivateRoute>} />
           <Route path="/room/:roomId" element={<PrivateRoute><Workspace theme={theme} /></PrivateRoute>} />
           <Route path="*" element={<NotFound />} />
-        </Routes></SiteShell>
+        </Routes>}</SiteShell>
 
     </AuthProvider>
   )
