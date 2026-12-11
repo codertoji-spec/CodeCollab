@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
+import { AnimatePresence, motion } from 'motion/react'
 import Editor, { loader } from '@monaco-editor/react'
 import * as monaco from 'monaco-editor'
 import axios from 'axios'
@@ -713,29 +714,69 @@ export default function Room({ theme }) {
               </div>
             )}
           </div>
+        </div>
 
-          {/* Language selector */}
-          <div className="relative lang-select-container z-50">
-            <div
-              className={`bg-white/[0.04] border border-white/10 text-slate-100 text-xs px-2.5 py-1.5 rounded-full font-mono backdrop-blur-md flex items-center justify-between cursor-pointer hover:border-yellow-400/50 transition-all select-none min-w-[115px] ${!isEditor ? 'opacity-50 cursor-not-allowed' : ''}`}
-              onClick={(e) => {
-                if (isEditor) {
-                  e.stopPropagation()
-                  setLangDropdownOpen(!langDropdownOpen)
+        {/* React Bits PillNav + Animated Language Dropdown on Logo Click */}
+        <div className="relative lang-select-container z-50">
+          <PillNav
+            logo={getLangIcon(language)}
+            logoAlt={`Language: ${getLangDisplay(language)}`}
+            logoHref="#language"
+            onLogoClick={(e) => {
+              if (isEditor) {
+                e.stopPropagation()
+                setLangDropdownOpen(o => !o)
+              }
+            }}
+            theme={theme === 'light' ? 'light' : 'dark'}
+            layout="split"
+            itemStyle="pill"
+            hoverEffect="fill"
+            indicator="dot"
+            surface="glass"
+            size="sm"
+            highlightColor="#10b981"
+            defaultActiveIndex={isEditor ? 1 : 0}
+            items={[
+              { label: '← Back', id: 'back' },
+              ...(isEditor ? [{ label: runningRunner ? 'Running…' : '▶ Run', id: 'run' }] : []),
+              { label: copied || 'Copy', id: 'copy' },
+              { label: 'History', id: 'history' },
+              { label: 'Chat', id: 'chat' },
+            ]}
+            onItemClick={async (item) => {
+              if (item.id === 'back') {
+                if (socketRef.current?.connected) {
+                  socketRef.current.emit('leave-room', { roomId })
                 }
-              }}
-            >
-              <div className="flex items-center gap-2">
-                <span className="flex items-center justify-center w-4 h-4">{getLangIcon(language)}</span>
-                <span>{getLangDisplay(language)}</span>
-              </div>
-              <svg className={`w-3.5 h-3.5 ml-2 text-slate-400 transition-transform duration-200 ${langDropdownOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-              </svg>
-            </div>
+                navigate('/dashboard')
+              } else if (item.id === 'run') {
+                runCode(canUseWebRunner && WEB_RUNNER_LANGS.has(language) ? 'web' : 'jdoodle')
+              } else if (item.id === 'copy') {
+                try {
+                  await navigator.clipboard.writeText(getCode())
+                  setCopied('✓ Copied')
+                } catch {
+                  setCopied('Copy failed')
+                }
+                setTimeout(() => setCopied(''), 1500)
+              } else if (item.id === 'history') {
+                setShowHistory(h => !h)
+              } else if (item.id === 'chat') {
+                setChatOpen(c => !c)
+              }
+            }}
+          />
 
+          <AnimatePresence>
             {langDropdownOpen && isEditor && (
-              <div className="absolute top-full left-0 mt-1.5 bg-[#1A1625] border border-white/10 rounded-lg shadow-2xl py-1 z-50 animate-in fade-in zoom-in-95 min-w-[200px] max-h-[400px] overflow-y-auto">
+              <motion.div
+                initial={{ opacity: 0, y: -8, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -8, scale: 0.96 }}
+                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                className="absolute top-full left-0 mt-2 bg-[#1A1625]/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl py-1.5 z-50 min-w-[220px] max-h-[400px] overflow-y-auto origin-top-left"
+              >
                 {(() => {
                   const grouped = getLanguagesByCategory()
                   return CATEGORIES.map(cat => {
@@ -743,11 +784,11 @@ export default function Room({ theme }) {
                     if (!langs || langs.length === 0) return null
                     return (
                       <div key={cat}>
-                        <div className="px-3 py-1.5 text-[10px] font-semibold text-slate-500 uppercase tracking-wider sticky top-0 bg-[#1A1625] border-b border-white/5">{cat}</div>
+                        <div className="px-3 py-1.5 text-[10px] font-semibold text-slate-500 uppercase tracking-wider sticky top-0 bg-[#1A1625]/95 border-b border-white/5">{cat}</div>
                         {langs.map(l => (
                           <div
                             key={l}
-                            className={`flex items-center gap-2 px-3 py-2 cursor-pointer transition-colors text-xs ${language === l ? 'bg-purple-500/20 text-white' : 'text-slate-300 hover:bg-white/5 hover:text-white'}`}
+                            className={`flex items-center gap-2.5 px-3 py-2 cursor-pointer transition-colors text-xs ${language === l ? 'bg-emerald-500/20 text-emerald-200 font-medium' : 'text-slate-300 hover:bg-white/5 hover:text-white'}`}
                             onClick={() => {
                               handleLanguageChange(l)
                               setLangDropdownOpen(false)
@@ -761,60 +802,10 @@ export default function Room({ theme }) {
                     )
                   })
                 })()}
-              </div>
+              </motion.div>
             )}
-          </div>
+          </AnimatePresence>
         </div>
-
-        {/* React Bits PillNav */}
-        <PillNav
-          logo={
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="8 6 2 12 8 18" />
-              <polyline points="16 6 22 12 16 18" />
-            </svg>
-          }
-          logoAlt="CodeCollab"
-          logoHref="#top"
-          theme={theme === 'light' ? 'light' : 'dark'}
-          layout="split"
-          itemStyle="pill"
-          hoverEffect="fill"
-          indicator="dot"
-          surface="glass"
-          size="sm"
-          highlightColor="#10b981"
-          defaultActiveIndex={isEditor ? 1 : 0}
-          items={[
-            { label: '← Back', id: 'back' },
-            ...(isEditor ? [{ label: runningRunner ? 'Running…' : '▶ Run', id: 'run' }] : []),
-            { label: copied || 'Copy', id: 'copy' },
-            { label: 'History', id: 'history' },
-            { label: 'Chat', id: 'chat' },
-          ]}
-          onItemClick={async (item) => {
-            if (item.id === 'back') {
-              if (socketRef.current?.connected) {
-                socketRef.current.emit('leave-room', { roomId })
-              }
-              navigate('/dashboard')
-            } else if (item.id === 'run') {
-              runCode(canUseWebRunner && WEB_RUNNER_LANGS.has(language) ? 'web' : 'jdoodle')
-            } else if (item.id === 'copy') {
-              try {
-                await navigator.clipboard.writeText(getCode())
-                setCopied('✓ Copied')
-              } catch {
-                setCopied('Copy failed')
-              }
-              setTimeout(() => setCopied(''), 1500)
-            } else if (item.id === 'history') {
-              setShowHistory(h => !h)
-            } else if (item.id === 'chat') {
-              setChatOpen(c => !c)
-            }
-          }}
-        />
       </div>
 
       {/* ── Main area ────────────────────────────────────────────────────── */}
