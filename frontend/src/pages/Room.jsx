@@ -9,6 +9,7 @@ import { MonacoBinding } from 'y-monaco'
 import { useAuth } from '../context/AuthContext'
 import VersionHistory from '../components/VersionHistory'
 import WorkspaceLoader from '../components/WorkspaceLoader'
+import PillNav from '../components/PillNav'
 import { getLangIcon } from '../utils/icons'
 import { LANGUAGES, LANGUAGE_CONFIG, DEFAULT_CODE, getMonacoLang, getLangDisplay, getLanguagesByCategory, CATEGORIES } from '../utils/languages'
 import { completeKemHandshake, encryptBox, decryptBox, encryptJsonBox, decryptJsonBox, toBytes } from '../utils/pqCrypto'
@@ -679,41 +680,20 @@ export default function Room({ theme }) {
     <div className="editor-room h-screen bg-dark-900 flex flex-col overflow-hidden">
       <pre className="print-source" ref={printSource} />
       {/* ── Top bar ─────────────────────────────────────────────────────── */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 glass-nav flex-shrink-0 relative z-50">
-        <div className="flex items-center gap-4">
-          <button
-            onClick={() => {
-              if (socketRef.current?.connected) {
-                socketRef.current.emit('leave-room', { roomId })
-              }
-              navigate('/dashboard')
-            }}
-            aria-label="Back to dashboard"
-            className="text-slate-500 hover:text-slate-200 text-sm transition-colors"
-          >
-            ← Back
-          </button>
-          <div className="h-4 w-px bg-dark-600" />
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2 glass-nav flex-shrink-0 relative z-50">
+        <div className="flex items-center gap-3">
           <div>
             <h1 className="font-semibold text-slate-100 text-sm">{roomName}</h1>
             <span className={`text-xs ${isEditor ? 'text-accent-green' : 'text-accent-yellow'}`}>
-              {isEditor ? 'Editor' : '👁 Viewer'}
+              {isEditor ? 'Editor' : 'Viewer'}
             </span>
-            {pqReady && (
-              <span
-                title="Quantum-Resistant Tunnel Active: ML-KEM-768 + X25519 (FIPS 203), ML-DSA-65 (FIPS 204), AES-256-GCM"
-                className="ml-2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 text-[10px] font-mono text-emerald-300"
-              >
-                PQ-E2E
-              </span>
-            )}
             {(isEditor || saveStatus.startsWith('Session ended')) && <span role="status" className="ml-2 text-xs text-slate-400">{saveStatus}</span>}
           </div>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+          <div className="h-5 w-px bg-white/10 hidden sm:block" />
+
           {/* Avatar row */}
-          <div className="flex -space-x-2 mr-1">
+          <div className="hidden sm:flex -space-x-2">
             {users.slice(0, 6).map((u, i) => {
               const color = getColorForSocket(u.socketId || `idx-${i}`)
               return (
@@ -723,7 +703,7 @@ export default function Room({ theme }) {
                   style={{ backgroundColor: color }}
                   title={`${u.username} (${u.role})`}
                 >
-                  {u.role === 'viewer' ? '👁' : u.username?.[0]?.toUpperCase()}
+                  {u.role === 'viewer' ? 'V' : u.username?.[0]?.toUpperCase()}
                 </div>
               )
             })}
@@ -737,7 +717,7 @@ export default function Room({ theme }) {
           {/* Language selector */}
           <div className="relative lang-select-container z-50">
             <div
-              className={`bg-white/[0.04] border border-white/10 text-slate-100 text-xs px-2 py-1.5 rounded-md font-mono backdrop-blur-md flex items-center justify-between cursor-pointer hover:border-yellow-400/50 transition-all select-none min-w-[120px] ${!isEditor ? 'opacity-50 cursor-not-allowed' : ''}`}
+              className={`bg-white/[0.04] border border-white/10 text-slate-100 text-xs px-2.5 py-1.5 rounded-full font-mono backdrop-blur-md flex items-center justify-between cursor-pointer hover:border-yellow-400/50 transition-all select-none min-w-[115px] ${!isEditor ? 'opacity-50 cursor-not-allowed' : ''}`}
               onClick={(e) => {
                 if (isEditor) {
                   e.stopPropagation()
@@ -784,26 +764,43 @@ export default function Room({ theme }) {
               </div>
             )}
           </div>
+        </div>
 
-
-          {/* Run button */}
-          {isEditor && (
-            <button
-              onClick={() => runCode(canUseWebRunner && WEB_RUNNER_LANGS.has(language) ? 'web' : 'jdoodle')}
-              disabled={Boolean(runningRunner)}
-              title={canUseWebRunner && WEB_RUNNER_LANGS.has(language) ? `Run ${getLangDisplay(language)} using self-hosted Web Runner` : 'Run code using JDoodle'}
-              className="flex items-center gap-1.5 bg-accent-green hover:bg-emerald-300 disabled:opacity-60 text-white text-xs font-medium px-3 py-1.5 rounded-md transition-all"
-            >
-              {runningRunner
-                ? <><span className="w-3 h-3 border border-white border-t-transparent rounded-full animate-spin" /> Running…</>
-                : <>▶ Run</>}
-            </button>
-          )}
-
-          {/* Copy */}
-          <button
-            aria-live="polite"
-            onClick={async () => {
+        {/* React Bits PillNav */}
+        <PillNav
+          logo={
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="8 6 2 12 8 18" />
+              <polyline points="16 6 22 12 16 18" />
+            </svg>
+          }
+          logoAlt="CodeCollab"
+          logoHref="#top"
+          theme={theme === 'light' ? 'light' : 'dark'}
+          layout="split"
+          itemStyle="pill"
+          hoverEffect="fill"
+          indicator="dot"
+          surface="glass"
+          size="sm"
+          highlightColor="#10b981"
+          defaultActiveIndex={isEditor ? 1 : 0}
+          items={[
+            { label: '← Back', id: 'back' },
+            ...(isEditor ? [{ label: runningRunner ? 'Running…' : '▶ Run', id: 'run' }] : []),
+            { label: copied || 'Copy', id: 'copy' },
+            { label: 'History', id: 'history' },
+            { label: 'Chat', id: 'chat' },
+          ]}
+          onItemClick={async (item) => {
+            if (item.id === 'back') {
+              if (socketRef.current?.connected) {
+                socketRef.current.emit('leave-room', { roomId })
+              }
+              navigate('/dashboard')
+            } else if (item.id === 'run') {
+              runCode(canUseWebRunner && WEB_RUNNER_LANGS.has(language) ? 'web' : 'jdoodle')
+            } else if (item.id === 'copy') {
               try {
                 await navigator.clipboard.writeText(getCode())
                 setCopied('✓ Copied')
@@ -811,30 +808,13 @@ export default function Room({ theme }) {
                 setCopied('Copy failed')
               }
               setTimeout(() => setCopied(''), 1500)
-            }}
-            className="text-slate-500 hover:text-slate-200 text-xs transition-colors px-2 py-1.5"
-          >
-            {copied || 'Copy'}
-          </button>
-
-          {/* Version History toggle */}
-          <button
-            onClick={() => setShowHistory(h => !h)}
-            className={`text-xs px-2 py-1.5 rounded-md transition-all
-                        ${showHistory ? 'bg-yellow-400 text-black' : 'bg-dark-700 text-slate-400 hover:text-slate-200'}`}
-          >
-            🕐 History
-          </button>
-
-          {/* Chat toggle */}
-          <button
-            onClick={() => setChatOpen(c => !c)}
-            className={`text-xs px-2 py-1.5 rounded-md transition-all
-                        ${chatOpen ? 'bg-yellow-400 text-black' : 'bg-dark-700 text-slate-400 hover:text-slate-200'}`}
-          >
-            💬 Chat
-          </button>
-        </div>
+            } else if (item.id === 'history') {
+              setShowHistory(h => !h)
+            } else if (item.id === 'chat') {
+              setChatOpen(c => !c)
+            }
+          }}
+        />
       </div>
 
       {/* ── Main area ────────────────────────────────────────────────────── */}
