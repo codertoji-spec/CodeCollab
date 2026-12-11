@@ -1,157 +1,175 @@
-import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { motion, useReducedMotion } from 'motion/react'
 
-const STAGES = [
-  'Connecting to room…',
-  'Syncing Yjs workspace…',
-  'Establishing PQ-E2E tunnel…',
-  'Preparing editor…',
-]
+const SIZE_CONFIG = {
+  sm: {
+    container: 'w-20 h-20',
+    titleClass: 'text-sm leading-tight font-medium',
+    subtitleClass: 'text-xs leading-relaxed',
+    spacing: 'space-y-2',
+    maxWidth: 'max-w-52',
+  },
+  md: {
+    container: 'w-32 h-32',
+    titleClass: 'text-base leading-snug font-medium',
+    subtitleClass: 'text-sm leading-relaxed',
+    spacing: 'space-y-3',
+    maxWidth: 'max-w-64',
+  },
+  lg: {
+    container: 'w-40 h-40',
+    titleClass: 'text-lg leading-tight font-semibold',
+    subtitleClass: 'text-base leading-relaxed',
+    spacing: 'space-y-4',
+    maxWidth: 'max-w-72',
+  },
+}
 
-export default function WorkspaceLoader({ message }) {
+export default function WorkspaceLoader({
+  title = 'Loading workspace…',
+  subtitle = 'Syncing editor, Yjs state & PQ-E2E tunnel',
+  size = 'md',
+}) {
   const reducedMotion = useReducedMotion()
-  const [stageIndex, setStageIndex] = useState(0)
-
-  useEffect(() => {
-    if (message) return undefined
-    const timer = setInterval(() => {
-      setStageIndex((prev) => (prev + 1) % STAGES.length)
-    }, 1600)
-    return () => clearInterval(timer)
-  }, [message])
-
-  const statusText = message || STAGES[stageIndex]
+  const config = SIZE_CONFIG[size] || SIZE_CONFIG.md
 
   return (
     <div
       role="status"
       aria-live="polite"
-      className="h-screen w-full bg-dark-900 flex items-center justify-center px-4 relative overflow-hidden"
+      className="h-screen w-full bg-dark-900 flex flex-col items-center justify-center gap-8 p-8"
     >
-      {/* Subtle ambient glow (opacity-only, Tier 3 safe) */}
+      {/* Multi-ring Loader (adapted from 21st.dev @kokonutd/loader) */}
       <motion.div
-        aria-hidden="true"
-        className="absolute w-80 h-80 rounded-full bg-yellow-400/10 blur-3xl pointer-events-none"
-        animate={reducedMotion ? { opacity: 0.35 } : { opacity: [0.25, 0.5, 0.25], scale: [0.95, 1.05, 0.95] }}
-        transition={{ duration: 3.2, repeat: Infinity, ease: 'easeInOut' }}
-      />
-
-      <motion.div
-        initial={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: 8 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-        className="relative z-10 w-full max-w-sm rounded-2xl border border-white/10 bg-dark-800/85 backdrop-blur-md px-8 py-7 shadow-2xl flex flex-col items-center text-center"
+        animate={reducedMotion ? undefined : { scale: [1, 1.02, 1] }}
+        transition={{
+          duration: 4,
+          repeat: Number.POSITIVE_INFINITY,
+          ease: [0.4, 0, 0.6, 1],
+        }}
+        className={`relative ${config.container}`}
       >
-        {/* Animated SVG code mark + orbital ring */}
-        <div className="relative w-16 h-16 flex items-center justify-center mb-5">
-          {!reducedMotion && (
-            <motion.svg
-              viewBox="0 0 64 64"
-              className="absolute inset-0 w-full h-full"
-              animate={{ rotate: 360 }}
-              transition={{ duration: 2.2, repeat: Infinity, ease: 'linear' }}
-            >
-              <defs>
-                <linearGradient id="cc-loader-arc" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#facc15" />
-                  <stop offset="100%" stopColor="#10b981" stopOpacity="0.15" />
-                </linearGradient>
-              </defs>
-              <circle
-                cx="32"
-                cy="32"
-                r="29"
-                fill="none"
-                stroke="url(#cc-loader-arc)"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeDasharray="115 70"
-              />
-            </motion.svg>
-          )}
+        {/* Outer ring with shimmer */}
+        <motion.div
+          animate={reducedMotion ? undefined : { rotate: [0, 360] }}
+          transition={{
+            duration: 3,
+            repeat: Number.POSITIVE_INFINITY,
+            ease: 'linear',
+          }}
+          className="absolute inset-0 rounded-full"
+          style={{
+            background:
+              'conic-gradient(from 0deg, transparent 0deg, rgb(250, 204, 21) 90deg, transparent 180deg)',
+            mask: 'radial-gradient(circle at 50% 50%, transparent 35%, black 37%, black 39%, transparent 41%)',
+            WebkitMask:
+              'radial-gradient(circle at 50% 50%, transparent 35%, black 37%, black 39%, transparent 41%)',
+            opacity: 0.85,
+          }}
+        />
 
-          <svg viewBox="0 0 36 36" className="w-8 h-8" fill="none">
-            {/* Left bracket < */}
-            <motion.path
-              d="M13 11L6 18L13 25"
-              stroke="#facc15"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              initial={reducedMotion ? { pathLength: 1 } : { pathLength: 0, opacity: 0 }}
-              animate={{ pathLength: 1, opacity: 1 }}
-              transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-            />
-            {/* Slash / */}
-            <motion.path
-              d="M20.5 9.5L15.5 26.5"
-              stroke="#10b981"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              initial={reducedMotion ? { pathLength: 1 } : { pathLength: 0, opacity: 0 }}
-              animate={{ pathLength: 1, opacity: 1 }}
-              transition={{ duration: 0.4, delay: reducedMotion ? 0 : 0.14, ease: [0.16, 1, 0.3, 1] }}
-            />
-            {/* Right bracket > */}
-            <motion.path
-              d="M23 11L30 18L23 25"
-              stroke="#facc15"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              initial={reducedMotion ? { pathLength: 1 } : { pathLength: 0, opacity: 0 }}
-              animate={{ pathLength: 1, opacity: 1 }}
-              transition={{ duration: 0.45, delay: reducedMotion ? 0 : 0.26, ease: [0.16, 1, 0.3, 1] }}
-            />
-          </svg>
-        </div>
+        {/* Primary animated ring with gradient */}
+        <motion.div
+          animate={reducedMotion ? undefined : { rotate: [0, 360] }}
+          transition={{
+            duration: 2.5,
+            repeat: Number.POSITIVE_INFINITY,
+            ease: [0.4, 0, 0.6, 1],
+          }}
+          className="absolute inset-0 rounded-full"
+          style={{
+            background:
+              'conic-gradient(from 0deg, transparent 0deg, rgb(255, 255, 255) 120deg, rgba(255, 255, 255, 0.45) 240deg, transparent 360deg)',
+            mask: 'radial-gradient(circle at 50% 50%, transparent 42%, black 44%, black 48%, transparent 50%)',
+            WebkitMask:
+              'radial-gradient(circle at 50% 50%, transparent 42%, black 44%, black 48%, transparent 50%)',
+            opacity: 0.9,
+          }}
+        />
 
-        <h2 className="text-sm font-semibold text-slate-100 tracking-tight mb-1.5">
-          Loading workspace
+        {/* Secondary counter-rotating ring */}
+        <motion.div
+          animate={reducedMotion ? undefined : { rotate: [0, -360] }}
+          transition={{
+            duration: 4,
+            repeat: Number.POSITIVE_INFINITY,
+            ease: [0.4, 0, 0.6, 1],
+          }}
+          className="absolute inset-0 rounded-full"
+          style={{
+            background:
+              'conic-gradient(from 180deg, transparent 0deg, rgba(16, 185, 129, 0.8) 45deg, transparent 90deg)',
+            mask: 'radial-gradient(circle at 50% 50%, transparent 52%, black 54%, black 56%, transparent 58%)',
+            WebkitMask:
+              'radial-gradient(circle at 50% 50%, transparent 52%, black 54%, black 56%, transparent 58%)',
+            opacity: 0.5,
+          }}
+        />
+
+        {/* Accent arc */}
+        <motion.div
+          animate={reducedMotion ? undefined : { rotate: [0, 360] }}
+          transition={{
+            duration: 3.5,
+            repeat: Number.POSITIVE_INFINITY,
+            ease: 'linear',
+          }}
+          className="absolute inset-0 rounded-full"
+          style={{
+            background:
+              'conic-gradient(from 270deg, transparent 0deg, rgba(255, 255, 255, 0.45) 20deg, transparent 40deg)',
+            mask: 'radial-gradient(circle at 50% 50%, transparent 61%, black 62%, black 63%, transparent 64%)',
+            WebkitMask:
+              'radial-gradient(circle at 50% 50%, transparent 61%, black 62%, black 63%, transparent 64%)',
+            opacity: 0.55,
+          }}
+        />
+      </motion.div>
+
+      {/* Breathing Typography */}
+      <motion.div
+        initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{
+          delay: 0.15,
+          duration: 0.6,
+          ease: [0.4, 0, 0.2, 1],
+        }}
+        className={`text-center ${config.spacing} ${config.maxWidth}`}
+      >
+        <h2 className={`${config.titleClass} text-white/90 tracking-[-0.02em] antialiased`}>
+          <motion.span
+            animate={reducedMotion ? undefined : { opacity: [0.95, 0.7, 0.95] }}
+            transition={{
+              duration: 3,
+              repeat: Number.POSITIVE_INFINITY,
+              ease: [0.4, 0, 0.6, 1],
+            }}
+          >
+            {title}
+          </motion.span>
         </h2>
 
-        {/* Smooth cross-fade status text */}
-        <div className="h-5 flex items-center justify-center overflow-hidden mb-5">
-          <AnimatePresence mode="wait">
-            <motion.p
-              key={statusText}
-              initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
-              transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-              className="text-xs font-mono text-slate-400"
-            >
-              {statusText}
-            </motion.p>
-          </AnimatePresence>
-        </div>
-
-        {/* GPU-composited indeterminate progress bar */}
-        <div className="w-full h-1 rounded-full bg-white/5 overflow-hidden mb-5">
-          {reducedMotion ? (
-            <motion.div
-              className="h-full w-full bg-gradient-to-r from-yellow-400/70 to-emerald-400/70"
-              animate={{ opacity: [0.4, 0.9, 0.4] }}
-              transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
-            />
-          ) : (
-            <motion.div
-              className="h-full w-1/2 rounded-full bg-gradient-to-r from-yellow-400 via-emerald-400 to-yellow-400"
-              initial={{ x: '-100%' }}
-              animate={{ x: '220%' }}
-              transition={{ duration: 1.35, repeat: Infinity, ease: [0.4, 0, 0.2, 1] }}
-            />
-          )}
-        </div>
-
-        <Link
-          to="/dashboard"
-          className="text-xs text-slate-500 hover:text-slate-200 transition-colors"
-        >
-          ← Back to Dashboard
-        </Link>
+        <p className={`${config.subtitleClass} font-normal text-white/55 tracking-[-0.01em] antialiased`}>
+          <motion.span
+            animate={reducedMotion ? undefined : { opacity: [0.65, 0.4, 0.65] }}
+            transition={{
+              duration: 4,
+              repeat: Number.POSITIVE_INFINITY,
+              ease: [0.4, 0, 0.6, 1],
+            }}
+          >
+            {subtitle}
+          </motion.span>
+        </p>
       </motion.div>
+
+      <Link
+        to="/dashboard"
+        className="text-xs text-slate-500 hover:text-slate-200 transition-colors"
+      >
+        ← Back to Dashboard
+      </Link>
     </div>
   )
 }
