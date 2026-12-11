@@ -598,7 +598,7 @@ io.on('connection', (socket) => {
     }
     socket.data.interactiveRunnerWs = ws;
     let exited = false;
-    const deadline = setTimeout(() => ws.terminate(), 80_000);
+    const deadline = setTimeout(() => ws.terminate(), 90_000);
 
     ws.on('open', () => {
       if (socket.data.interactiveRunnerWs !== ws) return;
@@ -614,7 +614,13 @@ io.on('connection', (socket) => {
       if (socket.data.interactiveRunnerWs !== ws) return;
       try {
         const msg = JSON.parse(raw.toString('utf8'));
-        if (msg.type === 'exit') exited = true;
+        if (msg.type === 'exit') {
+          exited = true;
+          if (ws.stopRequested && msg.signal === 'SIGKILL') msg.stopped = true;
+          socket.data.interactiveRunnerWs = null;
+          releaseRun();
+          ws.close();
+        }
         socket.emit('interactive-run-event', msg);
       } catch {}
     });
@@ -657,8 +663,15 @@ io.on('connection', (socket) => {
   });
 
   socket.on('interactive-run-kill', () => {
-    closeInteractiveRunner();
-    socket.emit('interactive-run-event', { type: 'exit', exitCode: null, stopped: true });
+    const ws = socket.data?.interactiveRunnerWs;
+    if (!ws || ws.stopRequested) return;
+    if (ws.readyState === WebSocket.CONNECTING) {
+      closeInteractiveRunner();
+      socket.emit('interactive-run-event', { type: 'exit', exitCode: null, stopped: true });
+      return;
+    }
+    ws.stopRequested = true;
+    if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'kill' }));
   });
 
   onObjectEvent('leave-room', async ({ roomId }) => {

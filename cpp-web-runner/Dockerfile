@@ -41,13 +41,6 @@ RUN apt-get update \
   && npm cache clean --force
 
 WORKDIR /app
-
-COPY package*.json ./
-RUN npm ci --omit=dev
-
-COPY server.js runtime.js ./
-
-ENV PORT=7860
-EXPOSE 7860
-
-CMD ["node", "server.js"]
+COPY languages.js worker.js ./
+USER 65534:65534
+CMD ["node", "worker.js"]

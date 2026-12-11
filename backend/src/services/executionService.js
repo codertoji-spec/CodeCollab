@@ -7,7 +7,7 @@ const http = require('http');
 const https = require('https');
 
 const EXEC_TIMEOUT_MS = parseInt(process.env.EXEC_TIMEOUT_MS || '15000', 10);
-const WEB_RUNNER_TIMEOUT_MS = parseInt(process.env.CPP_WEB_RUNNER_TIMEOUT_MS || '40000', 10);
+const WEB_RUNNER_TIMEOUT_MS = parseInt(process.env.CPP_WEB_RUNNER_TIMEOUT_MS || '60000', 10);
 
 const ACCOUNTS = [
   { id: process.env.JDOODLE_CLIENT_ID_1, secret: process.env.JDOODLE_CLIENT_SECRET_1, name: 'Account 1', exhaustedUntil: 0 },
@@ -257,7 +257,12 @@ const activeRuns = new Set();
 function reserveRun(userId) {
   if (activeRuns.size >= 8 || activeRuns.has(userId)) return null;
   activeRuns.add(userId);
-  return () => activeRuns.delete(userId);
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    activeRuns.delete(userId);
+  };
 }
 
 async function runOnWeb({ language = 'cpp', code, stdin = '' }) {

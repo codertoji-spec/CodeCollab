@@ -326,9 +326,9 @@ EXEC_TIMEOUT_MS=15000
 
 # Optional — Self-hosted Web Runner (37 languages)
 # CPP_WEB_RUNNER_ENABLED=false  # Pause the self-hosted Web Runner
-CPP_WEB_RUNNER_URL=https://codecollab-cpp-runner-8pty.onrender.com
+CPP_WEB_RUNNER_URL=https://runner.example.com
 CPP_WEB_RUNNER_SECRET=...
-CPP_WEB_RUNNER_TIMEOUT_MS=40000
+CPP_WEB_RUNNER_TIMEOUT_MS=60000
 ```
 
 **Frontend (`frontend/.env`):**
@@ -355,7 +355,7 @@ CodeCollab/
 │       ├── routes/                  # /api/auth, /api/rooms, /api/execute
 │       ├── services/                # pqCrypto (ML-KEM/ML-DSA/AES-GCM), yjsManager (CRDT), executionService (JDoodle + Web Runner), langConfig
 │       └── __tests__/               # Jest regression & unit test suites
-├── cpp-web-runner/                  # Standalone 37-language Docker execution service (Render)
+├── cpp-web-runner/                  # Self-hosted 37-language runner and isolated job image
 ├── frontend/
 │   ├── public/                      # favicon.svg, og-image.svg, robots.txt, sitemap.xml
 │   └── src/
@@ -442,7 +442,7 @@ Cloud hosts like Render frequently block outbound SMTP ports (`25`, `465`, `587`
 |---------|----------|---------------|
 | **Frontend** | Vercel | [code-collab-woad.vercel.app](https://code-collab-woad.vercel.app) |
 | **Backend** | Render | [codecollab-gcgs.onrender.com](https://codecollab-gcgs.onrender.com/api/health) |
-| **Web Runner** | Render | [codecollab-cpp-runner-8pty.onrender.com](https://codecollab-cpp-runner-8pty.onrender.com/health) |
+| **Web Runner** | Self-hosted Linux with rootless Podman | [Runner deployment guide](cpp-web-runner/README.md) |
 | **Database** | Supabase | Managed PostgreSQL (connection pooler) |
 
 Apply `backend/src/config/schema.sql` as the schema owner when upgrading a hosted database. It removes direct table grants for the hosted `anon` and `authenticated` roles from CodeCollab's five tables. Configure the Express connection with a dedicated database login and apply `runtime-grants.sql` to grant the `codecollab_app` role its table permissions. The backend needs migration privileges only when applying missing columns to an older schema.
