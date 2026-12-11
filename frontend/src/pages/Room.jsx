@@ -152,6 +152,12 @@ export default function Room({ theme }) {
     []
   )
 
+  const watchCode = useCallback((refresh) => {
+    const text = ydocRef.current?.getText('monaco')
+    text?.observe(refresh)
+    return () => text?.unobserve(refresh)
+  }, [])
+
   /** Replace Y.Doc content — triggers CRDT sync to all peers. */
   const setYjsCode = useCallback((code) => {
     const ydoc = ydocRef.current
@@ -1070,11 +1076,9 @@ export default function Room({ theme }) {
           <VersionHistory
             roomId={roomId}
             isEditor={isEditor}
-            getCode={getCode}           /* prop instead of window global */
-            onRestore={(code) => {
-              setYjsCode(code)
-              setShowHistory(false)
-            }}
+            getCode={getCode}
+            watchCode={watchCode}
+            onRestore={setYjsCode}
             onClose={() => setShowHistory(false)}
           />
         )}

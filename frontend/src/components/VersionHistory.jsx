@@ -1,33 +1,38 @@
-import { useState, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import axios from 'axios'
+import { LuX } from 'react-icons/lu'
+import './VersionHistory.css'
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
 const auth = () => ({ Authorization: `Bearer ${localStorage.getItem('cc_token')}` })
+const dateFormat = new Intl.DateTimeFormat(undefined, {
+  month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
+})
 
-/**
- * VersionHistory
- *
- * Props:
- *   roomId    — current room UUID
- *   isEditor  — whether the current user can save/restore
- *   getCode   — () => string  — callback to read current editor content
- *               (replaces the previous window.__cc_getCode anti-pattern)
- *   onRestore — (code: string) => void
- *   onClose   — () => void
- */
-export default function VersionHistory({ roomId, isEditor, getCode, onRestore, onClose }) {
+function snapshotName(snapshot) {
+  return snapshot.label || 'Unnamed snapshot'
+}
+
+export default function VersionHistory({ roomId, isEditor, getCode, watchCode, onRestore, onClose }) {
   const [snapshots, setSnapshots] = useState([])
   const [loading, setLoading] = useState(true)
-  const [preview, setPreview] = useState(null)
-  const request = useRef(null)
   const [listError, setListError] = useState(false)
-  useEffect(() => () => request.current?.abort(), [])
+  const [preview, setPreview] = useState(null)
+  const [view, setView] = useState('snapshot')
+  const [currentCode, setCurrentCode] = useState(getCode)
+  const [label, setLabel] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [feedback, setFeedback] = useState('')
+  const listRequest = useRef(null)
+  const previewRequest = useRef(null)
+  const dialog = useRef(null)
+  const cancel = useRef(null)
+  const restoreButton = useRef(null)
 
-  async function selectSnapshot(id) {
-    request.current?.abort()
-    if (preview?.id === id && !preview.error) { setPreview(null); return }
+  const selectSnapshot = useCallback(async (id) => {
+    previewRequest.current?.abort()
     const controller = new AbortController()
-    request.current = controller
+    previewRequest.current = controller
     setPreview({ id, loading: true })
     try {
       const { data } = await axios.get(`${API}/rooms/${roomId}/snapshots/${id}`, {
@@ -37,155 +42,165 @@ export default function VersionHistory({ roomId, isEditor, getCode, onRestore, o
     } catch {
       if (!controller.signal.aborted) setPreview({ id, error: true })
     }
-  }
-  const [label, setLabel] = useState('')
-  const [saving, setSaving] = useState(false)
-  const [saveMsg, setSaveMsg] = useState('')
+  }, [roomId])
 
-  const load = async () => {
+  const load = useCallback(async () => {
+    listRequest.current?.abort()
+    const controller = new AbortController()
+    listRequest.current = controller
     setLoading(true)
     setListError(false)
     try {
-      const res = await axios.get(`${API}/rooms/${roomId}/snapshots?view=summary`, { headers: auth() })
-      setSnapshots(res.data.snapshots || [])
+      const { data } = await axios.get(`${API}/rooms/${roomId}/snapshots?view=summary`, {
+        headers: auth(), signal: controller.signal,
+      })
+      if (!controller.signal.aborted) setSnapshots(data.snapshots || [])
     } catch {
-      setListError(true)
+      if (!controller.signal.aborted) setListError(true)
+    } finally {
+      if (!controller.signal.aborted) setLoading(false)
     }
-    setLoading(false)
-  }
+  }, [roomId])
 
-  useEffect(() => { load() }, [roomId])
+  useEffect(() => {
+    load()
+    return () => {
+      listRequest.current?.abort()
+      previewRequest.current?.abort()
+    }
+  }, [load])
 
-  const saveNow = async () => {
-    if (!isEditor) return
+  useEffect(() => {
+    if (!loading && !listError && snapshots.length && !snapshots.some(snapshot => snapshot.id === preview?.id)) {
+      selectSnapshot(snapshots[0].id)
+    }
+  }, [loading, listError, preview, snapshots, selectSnapshot])
+
+  useEffect(() => {
+    if (view !== 'current') return
+    const refresh = () => setCurrentCode(getCode())
+    refresh()
+    return watchCode(refresh)
+  }, [view, getCode, watchCode])
+
+  async function saveNow(event) {
+    event.preventDefault()
+    if (!isEditor || saving) return
+    const snapshotLabel = label.trim()
+    if (snapshotLabel.length > 100) {
+      setFeedback('Use 100 characters or fewer for the snapshot label.')
+      return
+    }
     setSaving(true)
+    setFeedback('')
     try {
-      // getCode is a prop — no window global needed
-      const code = getCode?.() ?? ''
-      await axios.post(
-        `${API}/rooms/snapshot`,
-        { roomId, code, label: label.trim() || null },
-        { headers: auth() }
-      )
+      await axios.post(`${API}/rooms/snapshot`, {
+        roomId, code: getCode(), label: snapshotLabel || null,
+      }, { headers: auth() })
       setLabel('')
-      setSaveMsg('Saved!')
-      setTimeout(() => setSaveMsg(''), 2000)
-      load()
+      setFeedback('Snapshot saved')
+      await load()
     } catch {
-      setSaveMsg('Save failed')
-      setTimeout(() => setSaveMsg(''), 2000)
+      setFeedback('Could not save the snapshot. Try again.')
+    } finally {
+      setSaving(false)
     }
-    setSaving(false)
   }
 
-  const fmt = (iso) =>
-    new Date(iso).toLocaleString(undefined, {
-      month: 'short', day: 'numeric',
-      hour: '2-digit', minute: '2-digit',
-    })
+  const selected = snapshots.find(snapshot => snapshot.id === preview?.id)
+  const ready = Boolean(selected) && typeof preview?.code === 'string'
+  const code = view === 'current' ? currentCode : ready ? preview.code : null
+  const lineCount = code === null || code === '' ? 0 : code.split('\n').length
+
+  function restoreSnapshot() {
+    if (!isEditor || !ready) return
+    onRestore(preview.code)
+    setCurrentCode(getCode())
+    setView('current')
+    setFeedback('Snapshot restored')
+    dialog.current.close()
+  }
 
   return (
-    <div className="w-72 flex flex-col border-l border-dark-600 bg-dark-800 flex-shrink-0">
-      {/* Header */}
-      <div className="px-4 py-3 border-b border-dark-700 flex items-center justify-between flex-shrink-0">
-        <div>
-          <h3 className="font-medium text-sm text-slate-200">🕐 Version History</h3>
-          <p className="text-xs text-slate-500">{snapshots.length} snapshot{snapshots.length !== 1 ? 's' : ''}</p>
-        </div>
-        <button onClick={onClose} aria-label="Close version history" className="text-slate-500 hover:text-slate-200 text-xl leading-none">×</button>
-      </div>
-
-      {/* Save bar (editors only) */}
-      {isEditor && (
-        <div className="px-3 py-2 border-b border-dark-700 flex gap-2 flex-shrink-0">
-          <input
-            value={label}
-            onChange={e => setLabel(e.target.value)}
-            onKeyDown={e => e.key === 'Enter' && saveNow()}
-            placeholder="Label (optional)…"
-            aria-label="Snapshot label (optional)"
-            className="flex-1 bg-dark-700 border border-dark-500 rounded px-2 py-1.5
-                       text-xs text-slate-200 placeholder-slate-600
-                       focus:outline-none focus:border-accent-primary"
-          />
-          <button
-            onClick={saveNow}
-            disabled={saving}
-            className="bg-accent-primary hover:bg-yellow-300 disabled:opacity-40
-                       text-white px-3 py-1.5 rounded text-xs font-medium transition-all"
-          >
-            {saving ? '…' : saveMsg || 'Save'}
-          </button>
-        </div>
-      )}
-
-      {/* Snapshot list */}
-      <div className="flex-1 overflow-y-auto">
-        {loading ? (
-          <p className="text-slate-500 text-xs p-4 text-center">Loading…</p>
-        ) : listError ? (
-          <button className="p-4 text-sm" onClick={load}>Could not load history. Retry</button>
-        ) : snapshots.length === 0 ? (
-          <div className="p-4 text-center">
-            <p className="text-slate-500 text-xs">No snapshots yet.</p>
-            {isEditor && <p className="text-slate-600 text-xs mt-1">Click Save to capture current state.</p>}
-          </div>
-        ) : (
-          snapshots.map(s => (
-            <div key={s.id} className="border-b border-dark-700 last:border-0">
-              {/* Row */}
-              <div
-                className={`px-3 py-2.5 cursor-pointer hover:bg-dark-700 transition-colors
-                            ${preview?.id === s.id ? 'bg-dark-700' : ''}`}
-                onClick={() => selectSnapshot(s.id)}
+    <section className="version-history" aria-labelledby="version-history-title">
+      <header className="version-history-header">
+        <h2 id="version-history-title">Version history</h2>
+        <button type="button" className="version-history-close" onClick={onClose} aria-label="Close version history"><LuX aria-hidden="true" /></button>
+      </header>
+      <div className="version-history-body">
+        <section className="version-history-rail" aria-label="Snapshots">
+          <h3>Snapshots</h3>
+          <div className="version-history-list" aria-busy={loading}>
+            {loading && !snapshots.length && <p role="status">Loading history…</p>}
+            {listError && <button type="button" className="version-history-button" onClick={load}>Could not load history. Retry</button>}
+            {!loading && !listError && !snapshots.length && <p>No snapshots yet</p>}
+            {snapshots.map(snapshot => (
+              <button
+                key={snapshot.id}
+                type="button"
+                className="version-history-row"
+                aria-current={snapshot.id === preview?.id ? 'true' : undefined}
+                onClick={() => {
+                  setView('snapshot')
+                  setFeedback('')
+                  if (snapshot.id !== preview?.id || preview.error) selectSnapshot(snapshot.id)
+                }}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-xs font-medium text-slate-300 truncate">
-                      {s.label || <span className="italic text-slate-500">Unnamed</span>}
-                    </p>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      {fmt(s.saved_at)}
-                      {s.saved_by && ` · ${s.saved_by}`}
-                    </p>
-                  </div>
-                  <span className="text-slate-600 text-xs flex-shrink-0 mt-0.5">
-                    {preview?.id === s.id ? '▲' : '▼'}
-                  </span>
-                </div>
-              </div>
-
-              {/* Expanded preview */}
-              {preview?.id === s.id && preview.loading && <p role="status">Loading snapshot…</p>}
-              {preview?.id === s.id && preview.error && <button onClick={() => selectSnapshot(s.id)}>Could not load snapshot. Retry</button>}
-              {preview?.id === s.id && typeof preview.code === 'string' && (
-                <div className="px-3 pb-3">
-                  <pre className="bg-dark-900 rounded-lg p-2 text-xs text-slate-300
-                                  max-h-36 overflow-auto whitespace-pre-wrap font-mono
-                                  border border-dark-600">
-                    {preview.code?.slice(0, 400)}
-                    {preview.code?.length > 400 && '\n…'}
-                  </pre>
-                  <div className="flex gap-2 mt-2">
-                    <span className="text-xs text-slate-600 flex-1">
-                      {preview.code?.length ?? 0} chars
-                    </span>
-                    {isEditor && (
-                      <button
-                        onClick={e => { e.stopPropagation(); onRestore(preview.code) }}
-                        className="bg-accent-green hover:bg-emerald-300 text-white
-                                   text-xs px-3 py-1 rounded font-medium transition-all"
-                      >
-                        ↩ Restore
-                      </button>
-                    )}
-                  </div>
-                </div>
-              )}
+                <strong>{snapshotName(snapshot)}</strong>
+                <span>{dateFormat.format(new Date(snapshot.saved_at))}</span>
+                {snapshot.saved_by && <span>{snapshot.saved_by}</span>}
+              </button>
+            ))}
+          </div>
+          {isEditor && (
+            <form className="version-history-save" onSubmit={saveNow}>
+              <label htmlFor="version-history-label">Snapshot label (optional)</label>
+              <input id="version-history-label" value={label} onChange={event => setLabel(event.target.value)} />
+              <button type="submit" className="version-history-button" disabled={saving}>{saving ? 'Saving…' : 'Save snapshot'}</button>
+            </form>
+          )}
+        </section>
+        <section className="version-history-preview" aria-label="Code preview">
+          <header className="version-history-preview-header">
+            <div>
+              <h3>{selected ? snapshotName(selected) : 'Code preview'}</h3>
+              {selected && <p>{dateFormat.format(new Date(selected.saved_at))}</p>}
             </div>
-          ))
-        )}
+            {isEditor && ready && <button ref={restoreButton} type="button" className="version-history-button version-history-primary" onClick={() => {
+              dialog.current.showModal()
+              cancel.current.focus()
+            }}>Restore…</button>}
+          </header>
+          <div className="version-history-tabs" role="group" aria-label="Code view">
+            <button type="button" aria-pressed={view === 'snapshot'} onClick={() => setView('snapshot')}>Snapshot</button>
+            <button type="button" aria-pressed={view === 'current'} onClick={() => setView('current')}>Current code</button>
+          </div>
+          <div className="version-history-code">
+            {code !== null ? (
+              code === '' ? <p>This {view === 'current' ? 'editor' : 'snapshot'} is empty</p> : (
+                <>
+                  <div className="version-history-gutter" aria-hidden="true">{Array.from({ length: lineCount }, (_, index) => index + 1).join('\n')}</div>
+                  <pre aria-label={view === 'current' ? 'Current source code' : 'Snapshot source code'}><code>{code}</code></pre>
+                </>
+              )
+            ) : preview?.loading ? <p role="status">Loading snapshot…</p>
+              : preview?.error ? <button type="button" className="version-history-button" onClick={() => selectSnapshot(preview.id)}>Could not load snapshot. Retry</button>
+                : <p>Select a snapshot to preview its code</p>}
+          </div>
+          <footer className="version-history-footer">
+            <span>{code === null ? 'Read-only preview' : `${lineCount} ${lineCount === 1 ? 'line' : 'lines'}`}</span>
+            <span role="status">{feedback}</span>
+          </footer>
+        </section>
       </div>
-    </div>
+      <dialog ref={dialog} className="version-history-dialog" aria-labelledby="version-restore-title" onClose={() => restoreButton.current?.focus()}>
+        <h3 id="version-restore-title">Restore this snapshot?</h3>
+        <p>This replaces the current code for everyone in the room.</p>
+        <div>
+          <button ref={cancel} type="button" className="version-history-button" onClick={() => dialog.current.close()}>Cancel</button>
+          <button type="button" className="version-history-button version-history-primary" disabled={!isEditor || !ready} onClick={restoreSnapshot}>Restore snapshot</button>
+        </div>
+      </dialog>
+    </section>
   )
 }
