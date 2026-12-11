@@ -1,0 +1,16 @@
+[Unit]
+Description=CodeCollab isolated Web Runner
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/codecollab/cpp-web-runner
+EnvironmentFile=%h/.config/codecollab/runner.env
+ExecStart=/usr/bin/env node server.js
+ExecStartPost=/usr/bin/curl --silent --show-error --fail --retry 28 --retry-all-errors --retry-delay 5 --max-time 4 --output /dev/null http://127.0.0.1:7860/health
+Restart=on-failure
+RestartSec=15s
+TimeoutStartSec=155s
+TimeoutStopSec=145s
+
+[Install]
+WantedBy=default.target

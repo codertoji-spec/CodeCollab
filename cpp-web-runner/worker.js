@@ -201,7 +201,7 @@ async function execute({ language, code, stdin, interactive }) {
   const cwd = await fs.mkdtemp('/tmp/codecollab-');
   const source = path.join(cwd, typeof spec.file === 'function' ? spec.file(code) : spec.file);
   const binary = path.join(cwd, 'main');
-  await fs.writeFile(source, code);
+  await fs.writeFile(source, spec.source ? spec.source(code) : code);
   if (spec.compile) {
     emit({ type: 'status', phase: 'compiling' });
     const [command, args] = spec.compile(source, binary, cwd, code);

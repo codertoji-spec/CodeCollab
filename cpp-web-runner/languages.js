@@ -1,4 +1,5 @@
 const path = require('node:path');
+const arm64 = process.arch === 'arm64';
 
 function getJavaClassName(code) {
   const match = code.match(/\bpublic\s+class\s+([A-Za-z_][A-Za-z0-9_]*)/);
@@ -111,7 +112,7 @@ const LANGUAGE_SPECS = {
   },
   clojure: {
     file: 'main.clj',
-    run: (src) => ['clojure', ['-M', src]],
+    run: (src) => ['clojure', [src]],
   },
   elixir: {
     file: 'main.exs',
@@ -119,6 +120,7 @@ const LANGUAGE_SPECS = {
   },
   erlang: {
     file: 'main.erl',
+    source: code => code.startsWith('#!') ? code : `#!/usr/bin/env escript\n${code}`,
     run: (src) => ['escript', [src]],
   },
   ocaml: {
@@ -144,16 +146,24 @@ const LANGUAGE_SPECS = {
     file: 'main.asm',
     compile: (src, bin, dir, code) => {
       const obj = path.join(dir, 'main.o');
-      const linkCmd = /\b_start\b/.test(code) ? `ld "${obj}" -o "${bin}"` : `gcc -no-pie "${obj}" -o "${bin}"`;
+      const linker = /\b_start\b/.test(code) ? 'ld' : 'gcc -no-pie';
+      const linkCmd = `${arm64 ? 'x86_64-linux-gnu-' : ''}${linker} "${obj}" -o "${bin}"`;
       return ['sh', ['-c', `nasm -f elf64 "${src}" -o "${obj}" && ${linkCmd}`]];
     },
-    run: () => ['./main', []],
+    run: () => {
+      if (!arm64) return ['./main', []];
+      // A single host malloc arena leaves room for the normal x86 stack under prlimit.
+      return ['env', [
+        'MALLOC_ARENA_MAX=1', 'qemu-x86_64', '-U', 'MALLOC_ARENA_MAX',
+        '-L', '/usr/x86_64-linux-gnu', '-E', 'LD_PRELOAD=/usr/local/lib/codecollab-nasm-stdout.so', './main',
+      ]];
+    },
     strictAs: true,
-    unbuffered: true,
+    unbuffered: !arm64,
   },
   objectivec: {
     file: 'main.m',
-    compile: (src, bin) => ['gcc', ['-x', 'objective-c', src, '-o', bin]],
+    compile: (src, bin) => ['gcc', ['-x', 'objective-c', src, '-o', bin, '-lobjc']],
     run: () => ['./main', []],
     strictAs: true,
     unbuffered: true,
