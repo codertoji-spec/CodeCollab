@@ -266,6 +266,8 @@ docker compose up --build
 
 Google sign-in requires a verified provider email. Existing password accounts sign in with their original method. For Google sign-in behind a trusted TLS-terminating proxy, set `SESSION_TRUST_PROXY=true` only when direct access is blocked and the proxy overwrites forwarded protocol headers.
 
+Password sign-in and recovery requests are rate-limited per IP and, where an email is supplied, per email address. Counters are local to each backend instance. Behind a proxy, set `AUTH_PROXY_HOPS` to the verified number of trusted hops from the backend to the client. The default `0` uses the direct connection address. Set a positive value only when every request reaches the backend through that minimum number of trusted proxies and they append or replace the forwarding header with verified addresses.
+
 Set optional Google, JDoodle and Brevo credentials in the ignored root `.env` for those integrations. Compose gives the backend a dedicated database login and binds PostgreSQL to loopback.
 
 For an **existing database volume**, retain the existing owner password in `POSTGRES_PASSWORD`, set the other three secrets, then run the following before starting the new backend. This preserves the data and applies the schema and grants as the database owner. Changing the JWT signing secret signs out existing sessions.

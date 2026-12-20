@@ -3,14 +3,15 @@ const router = express.Router();
 const passport = require('../config/passport');
 const { register, login, getMe, googleCallback, forgotPassword, resetPassword, verifyOtp, resendOtp, setUsername } = require('../controllers/authController');
 const { authenticateToken } = require('../middleware/auth');
+const { authRateLimit } = require('../middleware/authRateLimit');
 
 router.post('/register', register);
-router.post('/login', login);
+router.post('/login', authRateLimit({ windowMs: 5 * 60_000, perIp: 80, perEmail: 10 }), login);
 router.post('/verify-otp', verifyOtp);
 router.post('/resend-otp', resendOtp);
 router.post('/set-username', authenticateToken, setUsername);
-router.post('/forgot-password', forgotPassword);
-router.post('/reset-password', resetPassword);
+router.post('/forgot-password', authRateLimit({ windowMs: 15 * 60_000, perIp: 40, perEmail: 3 }), forgotPassword);
+router.post('/reset-password', authRateLimit({ windowMs: 5 * 60_000, perIp: 40 }), resetPassword);
 router.get('/me', authenticateToken, getMe);
 
 // Google OAuth routes (only if configured)
