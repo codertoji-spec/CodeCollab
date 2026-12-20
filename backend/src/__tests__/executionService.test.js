@@ -161,6 +161,12 @@ test('Execution capacity is shared across requests and released when a run ends'
     for (let index = 0; index < 7; index++) reservations.push(reserveRun(`editor-${index}`));
     expect(reservations.every(release => typeof release === 'function')).toBe(true);
     expect(reserveRun('another-editor')).toBeNull();
+    reservations.shift()();
+    const reopened = reserveRun('editor');
+    expect(typeof reopened).toBe('function');
+    reservations.push(reopened);
+    first();
+    expect(reserveRun('editor')).toBeNull();
     reservations.pop()();
     const next = reserveRun('another-editor');
     expect(typeof next).toBe('function');

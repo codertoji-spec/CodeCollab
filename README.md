@@ -266,6 +266,8 @@ docker compose up --build
 
 Google sign-in requires a verified provider email. Existing password accounts sign in with their original method. For Google sign-in behind a trusted TLS-terminating proxy, set `SESSION_TRUST_PROXY=true` only when direct access is blocked and the proxy overwrites forwarded protocol headers.
 
+Password sign-in and recovery requests are rate-limited per IP and, where an email is supplied, per email address. Counters are local to each backend instance. Behind a proxy, set `AUTH_PROXY_HOPS` to the verified number of trusted hops from the backend to the client. The default `0` uses the direct connection address. Set a positive value only when every request reaches the backend through that minimum number of trusted proxies and they append or replace the forwarding header with verified addresses.
+
 Set optional Google, JDoodle and Brevo credentials in the ignored root `.env` for those integrations. Compose gives the backend a dedicated database login and binds PostgreSQL to loopback.
 
 For an **existing database volume**, retain the existing owner password in `POSTGRES_PASSWORD`, set the other three secrets, then run the following before starting the new backend. This preserves the data and applies the schema and grants as the database owner. Changing the JWT signing secret signs out existing sessions.
@@ -326,9 +328,9 @@ EXEC_TIMEOUT_MS=15000
 
 # Optional — Self-hosted Web Runner (37 languages)
 # CPP_WEB_RUNNER_ENABLED=false  # Pause the self-hosted Web Runner
-CPP_WEB_RUNNER_URL=https://codecollab-cpp-runner-8pty.onrender.com
+CPP_WEB_RUNNER_URL=https://runner.example.com
 CPP_WEB_RUNNER_SECRET=...
-CPP_WEB_RUNNER_TIMEOUT_MS=40000
+CPP_WEB_RUNNER_TIMEOUT_MS=60000
 ```
 
 **Frontend (`frontend/.env`):**
@@ -355,7 +357,8 @@ CodeCollab/
 │       ├── routes/                  # /api/auth, /api/rooms, /api/execute
 │       ├── services/                # pqCrypto (ML-KEM/ML-DSA/AES-GCM), yjsManager (CRDT), executionService (JDoodle + Web Runner), langConfig
 │       └── __tests__/               # Jest regression & unit test suites
-├── cpp-web-runner/                  # Standalone 37-language Docker execution service (Render)
+├── cpp-web-runner/                  # Current Render runner (37 languages)
+├── isolated-web-runner/             # Staging gateway and isolated job image
 ├── frontend/
 │   ├── public/                      # favicon.svg, og-image.svg, robots.txt, sitemap.xml
 │   └── src/
@@ -442,7 +445,7 @@ Cloud hosts like Render frequently block outbound SMTP ports (`25`, `465`, `587`
 |---------|----------|---------------|
 | **Frontend** | Vercel | [code-collab-woad.vercel.app](https://code-collab-woad.vercel.app) |
 | **Backend** | Render | [codecollab-gcgs.onrender.com](https://codecollab-gcgs.onrender.com/api/health) |
-| **Web Runner** | Render | [codecollab-cpp-runner-8pty.onrender.com](https://codecollab-cpp-runner-8pty.onrender.com/health) |
+| **Web Runner** | Render (current) and rootless Podman (staging) | [Runner deployment guide](isolated-web-runner/README.md) |
 | **Database** | Supabase | Managed PostgreSQL (connection pooler) |
 
 Apply `backend/src/config/schema.sql` as the schema owner when upgrading a hosted database. It removes direct table grants for the hosted `anon` and `authenticated` roles from CodeCollab's five tables. Configure the Express connection with a dedicated database login and apply `runtime-grants.sql` to grant the `codecollab_app` role its table permissions. The backend needs migration privileges only when applying missing columns to an older schema.
