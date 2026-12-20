@@ -45,9 +45,9 @@ NASM submissions remain x86-64. On ARM64, NASM assembles the source, the Debian 
 
 ## Verify
 
-The [verification record](deploy/verification.md) preserves the local ARM64 results. Repeat the checks on the actual Oracle instance before changing production.
+The [verification record](deploy/verification.md) preserves the local ARM64 results. Repeat the checks on the target Linux host before changing production.
 
-1. Record the Git revision, image ID, architecture, Node.js and Podman versions, and OCI configuration. Confirm rootless Podman and cgroups v2 under the service account. Run the tests before starting the gateway so they can count their own job containers.
+1. Record the Git revision, image ID, architecture, Node.js and Podman versions, and host configuration. Confirm rootless Podman and cgroups v2 under the service account. Run the tests before starting the gateway so they can count their own job containers.
 
    ```sh
    uname -m
@@ -58,4 +58,4 @@ The [verification record](deploy/verification.md) preserves the local ARM64 resu
 
 2. Save the test output and the two concurrent jobs' CPU and memory samples. The suite covers all advertised languages, C++ and NASM live input, EOF, Stop, timeout and disconnect cleanup, the two-job limit, and a third request receiving HTTP 429.
 3. Verify `isolated: true` and all 37 languages at the HTTPS health endpoint. Use a staging backend and editor room to test the full WebSocket path. Confirm the prompt and submitted input appear on the same line, Shift+Enter inserts a newline, Enter submits once, and subsequent output begins on the next line. Stop a running job, confirm its container is removed, and start another run immediately. Disconnect from an active run and confirm cleanup. Trigger a gateway failure in staging and verify systemd restores HTTPS health.
-4. Keep the existing production runner and Render configuration active until every Oracle check passes. At cutover, capture the active Render revision and previous runner settings securely. Include a rollback in the same rollout that runs the production browser checks. If a check fails, restore the previous settings and deployment and verify execution through the old runner. A deploy rollback alone is insufficient when the runner environment values have changed.
+4. Keep the existing production runner and Render configuration active until every target host check passes. At cutover, capture the active Render revision and previous runner settings securely. Include a rollback in the same rollout that runs the production browser checks. If a check fails, restore the previous settings and deployment and verify execution through the old runner. A deploy rollback alone is insufficient when the runner environment values have changed.
