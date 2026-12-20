@@ -1,5 +1,11 @@
 # Working on CodeCollab
 
+## Required handoff for every AI agent
+
+Read [agent.md](agent.md) before starting any task. Append your starting point there, then update your entry with work completed, verification and the next step before you stop or commit. Follow the template even for reviews and interrupted tasks.
+
+## Environment
+
 Use Node.js 22 and npm. Each package has its own lockfile. Run commands from the repository root unless a step changes directories.
 
 ## Checks by area
