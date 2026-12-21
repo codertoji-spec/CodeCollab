@@ -60,3 +60,17 @@ Every AI agent working on this repository must log each task here, including inv
 - **Work done** — Shared public metadata between initial HTML and client navigation. Prerendered the homepage and 404 page, added WebSite data, improved internal links and copy, and aligned the sitemap and language count.
 - **Verification** — Node 22 build passed with chunk warnings. Both SEO regression tests passed. Chrome verified public navigation, help filtering and canonicals on the built preview. All three runtime audits clean. Backend, durability, ad and Linux isolation tests skipped because only the frontend changed.
 - **Resume here** — Push the commit, verify live HTML and monitor Google recrawling.
+
+### 2026-12-21 22:02 UTC — Codex — Implement Design P
+- **Status** — Complete
+- **Picked up from** — main ab3e177 with modified Landing.jsx and agent.md, untracked Landing.css, RoomPreview.jsx and Skills/.
+- **Work done** — Integrated P into the React homepage with local SVG marks, three-second advance, reduced motion, touch gestures, keyboard navigation, responsive layout and editor demo dialog. Preserved account routes and metadata.
+- **Verification** — Node 22 production build passed with Vite warnings. Three runtime audits clean. Chrome checked widths 320 to 1440, all marks, autoplay, swipe, tap, keys, demo and guest CTA. Mock session checked dashboard link and logout. No physical device or live account test.
+- **Resume here** — Local changes ready for review. No push or deployment.
+
+### 2026-12-21 22:08 UTC — Codex — Publish Design P to GitHub
+- **Status** — Complete
+- **Picked up from** — main ab3e177 with the landing page implementation, local handoffs and unrelated Skills/.
+- **Work done** — Prepared the responsive homepage, language artwork, editor demo and associated handoff for the requested main push. Excluded unrelated local changes.
+- **Verification** — Node 22 production build passed with chunk warnings. Three runtime audits clean. GitHub main matched the starting commit. See implementation entry for browser checks.
+- **Resume here** — Verify remote main against the published commit. No separate deployment requested.

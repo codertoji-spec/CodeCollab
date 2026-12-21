@@ -1,0 +1,81 @@
+.language-shelf {
+  --height: clamp(216px, 31svh, 360px);
+  height: calc(var(--height) + 36px);
+  position: relative;
+  overflow: clip;
+  display: grid;
+  place-items: center;
+  perspective: 1500px;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+}
+
+.language-book {
+  position: absolute;
+  height: var(--height);
+  width: calc(var(--height) * .72);
+  color: #181819;
+  transform-origin: left;
+  transform-style: preserve-3d;
+  transition: transform .65s cubic-bezier(.22,.78,.22,1), translate .65s ease;
+}
+.language-book[aria-pressed=true] { translate: 0 -10px; }
+.language-book:nth-child(9n+1) { --paint: #e6b339; }
+.language-book:nth-child(9n+2) { --paint: #29395d; color: #fff9e8; }
+.language-book:nth-child(9n+3) { --paint: #d75231; }
+.language-book:nth-child(9n+4) { --paint: #e5d9be; }
+.language-book:nth-child(9n+5) { --paint: #232625; color: #fff9e8; }
+.language-book:nth-child(9n+6) { --paint: #a8b9da; }
+.language-book:nth-child(9n+7) { --paint: #0c665b; color: #fff9e8; }
+.language-book:nth-child(9n+8) { --paint: #e79877; }
+.language-book:nth-child(9n) { --paint: #35283c; color: #fff9e8; }
+
+.book-spine, .book-cover {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: space-between;
+  background: linear-gradient(100deg,#fff2,transparent 18%,#0001), var(--paint);
+  border-radius: 4px;
+  box-shadow: inset 0 1px 3px #fff6, inset 0 -3px 6px #0005, 2px 6px 8px #0002;
+}
+.book-spine {
+  align-items: center;
+  width: 19%;
+  padding-block: 0;
+  padding-inline: 12px;
+  writing-mode: vertical-rl;
+  transform-origin: left;
+  transform: rotateY(-90deg);
+  font-size: calc(var(--height) * .059);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.book-spine::before { content: '</>'; font: 500 12px 'JetBrains Mono', monospace; }
+.book-spine::after {
+  content: '';
+  height: 6%;
+  width: 100%;
+  background: repeating-linear-gradient(currentColor 0 1px, transparent 1px 3px);
+}
+.book-cover {
+  flex-direction: column;
+  padding: 9%;
+  font-size: calc(var(--height) * .084);
+  line-height: 1.05;
+  letter-spacing: -.06em;
+  text-align: left;
+  box-shadow: inset 3px 0 4px #0003, inset 0 2px 2px #fff5, 0 5px 10px #0003;
+}
+.book-cover svg { position: absolute; width: 56%; height: 44%; left: 22%; top: 28%; }
+.book-cover small { font: 500 clamp(10px, calc(var(--height) * .043), 14px) 'JetBrains Mono', monospace; letter-spacing: 0; }
+
+@media (hover: hover) {
+  .language-book:hover > span { filter: brightness(1.1); }
+}
+@media (max-width: 800px) {
+  .language-shelf { --height: clamp(196px, 27svh, 256px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .language-book { transition: none; }
+}
