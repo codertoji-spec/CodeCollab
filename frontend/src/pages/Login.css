@@ -124,3 +124,7 @@
   .auth-books { display: none; }
   .auth-page { padding-block: .75rem; }
 }
+.auth-reset-request { text-align: center; color: var(--muted); font-weight: 400; }
+.auth-reset-request .auth-link { margin-top: 1.25rem; }
+.auth-panel a.auth-link { display: flex; justify-content: center; align-items: center; }
+#reset-hint { font-size: .875rem; color: var(--muted); font-weight: 400; margin-top: .5rem; }

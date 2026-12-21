@@ -137,3 +137,17 @@ Every AI agent working on this repository must log each task here, including inv
 - **Work done** — Prepared the login redesign and header option for main. Excluded unrelated files.
 - **Verification** — Latest production build passed. Rechecked five viewport widths, mocked auth flows, Google link and all three runtime audits.
 - **Resume here** — Confirm remote commit, Render deployment and Vercel login.
+
+### 2026-12-21 22:46 UTC — Codex — Match reset password to login
+- **Status** — Complete
+- **Picked up from** — main 3db65c9 with local handoffs and Skills/.
+- **Work done** — Shared the login layout with reset, styled the password form, added recovery links for missing or rejected tokens and cleaned up the success redirect.
+- **Verification** — Production build with chunk warning, two SEO tests, inert SSR/token exclusion, five Chrome widths, mock auth and reset flows, runtime audits and diff checks passed. No actual credentials changed.
+- **Resume here** — Local only. Await review before publishing.
+
+### 2026-12-21 22:48 UTC — Codex — Publish reset page
+- **Status** — In progress
+- **Picked up from** — main 3db65c9 with reset and login edits, shared AuthLayout, earlier handoffs and Skills/.
+- **Work done** — Staged the shared auth layout and login and reset changes for main, excluding unrelated local files.
+- **Verification** — Rechecked five Chrome widths, mocked reset flows, two SEO tests and staged diff. GitHub main matched HEAD.
+- **Resume here** — Verify GitHub push, Render deployment and live reset page.

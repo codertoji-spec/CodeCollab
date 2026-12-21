@@ -1,3 +1,5 @@
+import { FiArrowRight } from 'react-icons/fi'
+import AuthLayout from '../components/AuthLayout'
 import PasswordInput from '../components/PasswordInput'
 import { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
@@ -15,7 +17,7 @@ export default function ResetPassword() {
       window.history.replaceState(null, '', '/reset-password');
     }
   }, [params]);
-  
+
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [statusMessage, setStatusMessage] = useState({ type: '', text: '' });
@@ -27,6 +29,13 @@ export default function ResetPassword() {
     path: '/reset-password',
     noindex: true
   });
+
+  const complete = statusMessage.type === 'success'
+  useEffect(() => {
+    if (!complete) return
+    const timer = setTimeout(() => navigate('/login'), 2000)
+    return () => clearTimeout(timer)
+  }, [complete, navigate])
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -55,10 +64,9 @@ export default function ResetPassword() {
         body: JSON.stringify({ token, newPassword: password })
       });
       const data = await res.json();
-      
+
       if (res.ok) {
-        setStatusMessage({ type: 'success', text: 'Password reset successfully!' });
-        setTimeout(() => navigate('/login'), 2000);
+        setStatusMessage({ type: 'success', text: 'Password updated. Taking you back to sign in…' });
       } else {
         setStatusMessage({ type: 'error', text: data.error || 'Failed to reset password.' });
       }
@@ -69,83 +77,61 @@ export default function ResetPassword() {
     }
   };
 
+  const requestLink = (
+    <Link className="auth-link" to="/login" state={{ requestReset: true }}>Request a new reset link</Link>
+  )
+
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center relative bg-dark-900 px-4 py-12">
-      {/* Main Card */}
-      <div className="w-full max-w-md fade-in-up">
-        <div className="text-center mb-8">
-          <Link to="/" className="inline-flex items-center gap-2 mb-4 hover:opacity-80 transition-opacity focus:outline-none focus:ring-2 focus:ring-yellow-400 rounded-lg p-1">
-            <div className="w-10 h-10 bg-accent-primary rounded-xl flex items-center justify-center">
-              <span className="text-white font-mono font-bold">CC</span>
-            </div>
-            <span className="font-bold text-xl text-white">CodeCollab</span>
-          </Link>
-          <h1 className="text-2xl font-bold text-slate-100">Reset Password</h1>
-          <p className="text-slate-400 text-sm mt-1">Enter your new password below</p>
+    <AuthLayout title={<>Reset your <span className="auth-brand">password</span></>}>
+      {statusMessage.text && (
+        <p className={`auth-feedback ${statusMessage.type}`} role={complete ? 'status' : 'alert'}>
+          {statusMessage.text}
+        </p>
+      )}
+      {!complete && (!token && !import.meta.env.SSR ? (
+        <div className="auth-reset-request">
+          <p>Open the reset link in your email to choose a new password.</p>
+          {requestLink}
         </div>
-
-        <div className="bg-dark-800 border border-dark-600 p-8 rounded-2xl shadow-xl">
-          {statusMessage.text && (
-            <div 
-              role={statusMessage.type === 'error' ? 'alert' : 'status'}
-              aria-live="polite"
-              className={`border rounded-lg px-4 py-3 text-sm mb-6 ${
-                statusMessage.type === 'error' 
-                  ? 'bg-red-500/10 border-red-500/30 text-red-400' 
-                  : 'bg-green-500/10 border-green-500/30 text-green-400'
-              }`}
-            >
-              {statusMessage.text}
-            </div>
-          )}
-
-          <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
-            <div className="space-y-1">
-              <label htmlFor="reset-new-password" className="text-xs font-medium text-slate-400 uppercase tracking-wider">New Password</label>
-              <PasswordInput
-                id="reset-new-password"
-                name="newPassword"
-                autoComplete="new-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full bg-dark-900/50 border border-dark-600 rounded-lg px-4 py-3 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-[#5227FF] focus:ring-1 focus:ring-[#5227FF] transition-all"
-                placeholder="••••••••"
-                required
-                minLength={6}
-              />
-            </div>
-            
-            <div className="space-y-1">
-              <label htmlFor="reset-confirm-password" className="text-xs font-medium text-slate-400 uppercase tracking-wider">Confirm New Password</label>
-              <PasswordInput
-                id="reset-confirm-password"
-                name="confirmPassword"
-                autoComplete="new-password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                className="w-full bg-dark-900/50 border border-dark-600 rounded-lg px-4 py-3 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-[#5227FF] focus:ring-1 focus:ring-[#5227FF] transition-all"
-                placeholder="••••••••"
-                required
-                minLength={6}
-              />
-            </div>
-
-            <button 
-              type="submit"
-              disabled={isSubmitting}
-              className="btn-primary w-full py-3 rounded-lg mt-2 disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-yellow-400"
-            >
-              {isSubmitting ? 'Resetting...' : 'Update Password'}
-            </button>
-          </form>
-
-          <div className="mt-8 text-center">
-            <Link to="/login" className="text-sm text-yellow-400 hover:text-yellow-300 font-semibold transition-colors focus:outline-none focus:underline">
-              Return to Login
-            </Link>
+      ) : (
+        <form onSubmit={handleSubmit}>
+          <div>
+            <label htmlFor="reset-new-password">New password</label>
+            <PasswordInput
+              id="reset-new-password"
+              name="newPassword"
+              autoComplete="new-password"
+              value={password}
+              onChange={event => setPassword(event.target.value)}
+              placeholder="••••••••"
+              aria-describedby="reset-hint"
+              required
+              minLength={6}
+            />
+            <p id="reset-hint">Use at least 6 characters.</p>
           </div>
-        </div>
+          <div>
+            <label htmlFor="reset-confirm-password">Confirm new password</label>
+            <PasswordInput
+              id="reset-confirm-password"
+              name="confirmPassword"
+              autoComplete="new-password"
+              value={confirmPassword}
+              onChange={event => setConfirmPassword(event.target.value)}
+              placeholder="••••••••"
+              required
+              minLength={6}
+            />
+          </div>
+          <button type="submit" className="entry-start" disabled={isSubmitting}>
+            {isSubmitting ? 'Updating…' : 'Update password'} <FiArrowRight aria-hidden="true" />
+          </button>
+        </form>
+      ))}
+      <div className="auth-switch">
+        {token && statusMessage.type === 'error' && requestLink}
+        <Link className="auth-link" to="/login">Back to sign in</Link>
       </div>
-    </div>
-  );
+    </AuthLayout>
+  )
 }
