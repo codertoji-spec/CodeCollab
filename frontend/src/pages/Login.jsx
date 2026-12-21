@@ -181,22 +181,22 @@ export default function Login() {
       </div>
 
       {/* Foreground Content */}
-      <div className="relative z-10 flex flex-1 items-center justify-center px-4 w-full h-full pointer-events-none py-12">
+      <div className="relative z-10 flex flex-1 items-center justify-center px-4 w-full h-full pointer-events-none py-3 sm:py-12">
         
         {/* Glow behind the glass */}
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-[#5227FF]/20 rounded-full blur-[120px] pointer-events-none"></div>
         
         <div className="w-full max-w-md pointer-events-auto relative">
           {/* Back link */}
-          <div className="mb-4">
-            <Link to="/" className="inline-flex items-center gap-2 text-xs text-slate-400 hover:text-white transition-colors">
+          <div className="sm:mb-4">
+            <Link to="/" className="inline-flex min-h-11 sm:min-h-0 items-center gap-2 text-sm sm:text-xs text-slate-400 hover:text-white transition-colors">
               <FiArrowLeft className="w-3.5 h-3.5" /> Back to Home
             </Link>
           </div>
 
           {/* Logo & Header */}
           <div className="text-center -mb-8 fade-in-up flex flex-col items-center relative z-20 pointer-events-none">
-            <div className="w-full flex justify-center pointer-events-auto" style={{ height: '160px', marginTop: '-20px' }}>
+            <div className="w-full flex justify-center pointer-events-auto h-28 sm:h-40 -mt-5">
               <WarpText
                 text={view === 'login' ? 'WELCOME BACK' : view === 'signup' ? 'CREATE ACCOUNT' : view === 'otp' ? 'VERIFY EMAIL' : 'RESET PASSWORD'}
                 color="#cbd5e1"
@@ -216,7 +216,7 @@ export default function Login() {
           </div>
 
           {/* Glassmorphic Card */}
-          <div className="backdrop-blur-xl bg-white/[0.03] border border-white/10 rounded-3xl p-8 shadow-[0_8px_32px_rgba(0,0,0,0.5)] fade-in-up relative overflow-hidden" style={{ animationDelay: '0.1s' }}>
+          <div className="backdrop-blur-xl bg-white/[0.03] border border-white/10 rounded-3xl p-4 sm:p-8 shadow-[0_8px_32px_rgba(0,0,0,0.5)] fade-in-up relative overflow-hidden" style={{ animationDelay: '0.1s' }}>
             
             <div className="absolute inset-0 border border-white/5 rounded-3xl pointer-events-none"></div>
 
@@ -280,7 +280,7 @@ export default function Login() {
                       type="button" 
                       onClick={handleResendOtp}
                       disabled={resendTimer > 0}
-                      className={`text-xs ${resendTimer > 0 ? 'text-slate-500' : 'text-[#5227FF] hover:text-[#FF9FFC]'} transition-colors focus:outline-none focus:underline`}
+                      className={`text-xs ${resendTimer > 0 ? 'text-slate-500' : 'text-purple-300 hover:text-[#FF9FFC]'} transition-colors focus:outline-none focus:underline`}
                     >
                       {resendTimer > 0 ? `Resend code in ${resendTimer}s` : 'Resend code'}
                     </button>
@@ -308,7 +308,7 @@ export default function Login() {
                   <div className="flex justify-between items-center ml-1">
                     <label htmlFor="login-password" className="text-xs font-semibold text-slate-300 uppercase tracking-wider">Password</label>
                     {view === 'login' && (
-                      <button type="button" onClick={() => { setView('forgot'); setStatusMessage({type: '', text: ''}); }} className="text-xs text-[#5227FF] hover:text-[#FF9FFC] transition-colors focus:outline-none focus:underline">
+                      <button type="button" onClick={() => { setView('forgot'); setStatusMessage({type: '', text: ''}); }} className="text-xs text-purple-300 hover:text-[#FF9FFC] transition-colors focus:outline-none focus:underline">
                         Forgot password?
                       </button>
                     )}
@@ -346,7 +346,7 @@ export default function Login() {
 
             {view !== 'forgot' && view !== 'otp' && (
               <>
-                <div className="flex items-center gap-3 my-6 animate-in fade-in duration-300">
+                <div className="flex items-center gap-3 my-4 sm:my-6 animate-in fade-in duration-300">
                   <div className="flex-1 h-px bg-gradient-to-r from-transparent to-white/10"></div>
                   <span className="text-xs text-slate-500 font-medium uppercase tracking-widest">Or</span>
                   <div className="flex-1 h-px bg-gradient-to-l from-transparent to-white/10"></div>
@@ -367,12 +367,12 @@ export default function Login() {
               </>
             )}
             
-            <div className="mt-8 text-center space-y-3">
+            <div className="mt-5 sm:mt-8 text-center space-y-3">
               <p className="text-sm text-slate-400">
                 {view === 'login' && (
                   <>
                     Don't have an account?{' '}
-                    <button onClick={() => { setView('signup'); setStatusMessage({type: '', text: ''}); }} className="text-[#5227FF] hover:text-[#FF9FFC] font-semibold transition-colors focus:outline-none focus:underline">
+                    <button onClick={() => { setView('signup'); setStatusMessage({type: '', text: ''}); }} className="text-purple-300 hover:text-[#FF9FFC] font-semibold transition-colors focus:outline-none focus:underline">
                       Sign up
                     </button>
                   </>
@@ -380,7 +380,7 @@ export default function Login() {
                 {view === 'signup' && (
                   <>
                     Already have an account?{' '}
-                    <button onClick={() => { setView('login'); setStatusMessage({type: '', text: ''}); }} className="text-[#5227FF] hover:text-[#FF9FFC] font-semibold transition-colors focus:outline-none focus:underline">
+                    <button onClick={() => { setView('login'); setStatusMessage({type: '', text: ''}); }} className="text-purple-300 hover:text-[#FF9FFC] font-semibold transition-colors focus:outline-none focus:underline">
                       Sign in
                     </button>
                   </>
@@ -388,7 +388,7 @@ export default function Login() {
                 {view === 'forgot' && (
                   <>
                     Remembered your password?{' '}
-                    <button onClick={() => { setView('login'); setStatusMessage({type: '', text: ''}); }} className="text-[#5227FF] hover:text-[#FF9FFC] font-semibold transition-colors focus:outline-none focus:underline">
+                    <button onClick={() => { setView('login'); setStatusMessage({type: '', text: ''}); }} className="text-purple-300 hover:text-[#FF9FFC] font-semibold transition-colors focus:outline-none focus:underline">
                       Back to sign in
                     </button>
                   </>
@@ -396,7 +396,7 @@ export default function Login() {
                 {view === 'otp' && (
                   <>
                     Incorrect email?{' '}
-                    <button onClick={() => { setView('signup'); setStatusMessage({type: '', text: ''}); }} className="text-[#5227FF] hover:text-[#FF9FFC] font-semibold transition-colors focus:outline-none focus:underline">
+                    <button onClick={() => { setView('signup'); setStatusMessage({type: '', text: ''}); }} className="text-purple-300 hover:text-[#FF9FFC] font-semibold transition-colors focus:outline-none focus:underline">
                       Back to sign up
                     </button>
                   </>

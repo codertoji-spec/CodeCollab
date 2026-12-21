@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import axios from 'axios'
 import { useAuth } from '../context/AuthContext'
+import useCompactLayout from '../hooks/useCompactLayout'
 import LiquidEther from '../components/LiquidEther'
 import WarpText from '../components/WarpText'
 import ShinyText from '../components/ShinyText'
@@ -21,6 +22,7 @@ const authHeader = () => ({
 })
 
 export default function Dashboard() {
+  const compact = useCompactLayout()
   const { user, logout } = useAuth()
   const navigate = useNavigate()
 
@@ -147,7 +149,7 @@ export default function Dashboard() {
       
       {/* Background LiquidEther */}
       <div className="absolute inset-0 z-0 opacity-80 pointer-events-auto">
-        <LiquidEther
+        {!compact && <LiquidEther
           colors={['#1e1b4b', '#4c1d95', '#3b0764']}
           mouseForce={25}
           cursorSize={150}
@@ -156,14 +158,14 @@ export default function Dashboard() {
           autoDemo={true}
           autoSpeed={0.4}
           resolution={0.5}
-        />
+        />}
       </div>
 
       {/* Foreground Content */}
       <div className="relative z-10 flex flex-col h-full flex-1 pointer-events-none">
         
         {/* Navbar */}
-        <nav className="flex items-center justify-between px-6 py-4 bg-black/30 backdrop-blur-md border-b border-white/5 pointer-events-auto">
+        <nav className="flex items-center justify-between px-3 py-2 sm:px-6 sm:py-4 bg-black/30 backdrop-blur-md border-b border-white/5 pointer-events-auto">
           <div className="flex items-center gap-3">
             <Link to="/">
               <ShinyText
@@ -171,11 +173,12 @@ export default function Dashboard() {
                 speed={2.5}
                 color="#b5b5b5"
                 shineColor="#ffffff"
-                className="text-2xl font-extrabold tracking-tight cursor-default hover:opacity-80 transition-opacity"
+                className="text-lg sm:text-2xl font-extrabold tracking-tight cursor-default hover:opacity-80 transition-opacity"
               />
             </Link>
           </div>
 
+          <Link to="/my-rooms" className="md:hidden ml-auto mr-3 inline-flex min-h-11 items-center px-2 text-sm font-semibold text-purple-300">My Rooms</Link>
           {/* Center Nav Items */}
           <div className="absolute left-1/2 -translate-x-1/2 hidden md:flex items-center gap-2 bg-[#1A1625] px-4 py-2 rounded-[2rem] border border-white/5">
             <GooeyNav 
@@ -191,7 +194,7 @@ export default function Dashboard() {
             <button 
               type="button"
               aria-label="User profile menu"
-              className="flex items-center justify-center bg-white/5 w-10 h-10 rounded-full border border-white/10 shadow-lg relative z-20 cursor-pointer hover:border-purple-500/50 transition-colors focus:outline-none focus:ring-2 focus:ring-purple-400"
+              className="flex items-center justify-center bg-white/5 w-11 h-11 sm:w-10 sm:h-10 rounded-full border border-white/10 shadow-lg relative z-20 cursor-pointer hover:border-purple-500/50 transition-colors focus:outline-none focus:ring-2 focus:ring-purple-400"
               onClick={() => setProfileDropdownOpen(!profileDropdownOpen)}
             >
               {user?.avatar_url ? (
@@ -211,7 +214,7 @@ export default function Dashboard() {
                 </div>
                 <button 
                   onClick={(e) => { e.stopPropagation(); logout(); }}
-                  className="w-full text-left px-4 py-2 text-sm text-red-400 hover:text-red-300 hover:bg-red-400/10 transition-colors flex items-center gap-2"
+                  className="w-full text-left px-4 py-3 md:py-2 text-sm text-red-400 hover:text-red-300 hover:bg-red-400/10 transition-colors flex items-center gap-2"
                 >
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
@@ -224,18 +227,18 @@ export default function Dashboard() {
         </nav>
 
         {/* Dashboard Content */}
-        <div data-main-content tabIndex={-1} role="main" className="flex-1 max-w-[1400px] mx-auto w-full px-6 py-12 pointer-events-auto flex flex-col items-start">
-          <div className="mb-12 text-left w-full">
-            <h1 className="text-4xl md:text-4xl font-extrabold tracking-tight mb-2 text-white drop-shadow-md">
+        <div data-main-content tabIndex={-1} role="main" className="flex-1 max-w-[1400px] mx-auto w-full px-4 py-6 sm:px-6 sm:py-12 pointer-events-auto flex flex-col items-start">
+          <div className="mb-5 sm:mb-10 text-left w-full">
+            <h1 className="text-2xl sm:text-4xl [overflow-wrap:anywhere] font-extrabold tracking-tight mb-2 text-white drop-shadow-md">
               Welcome back, {formatUsername(user?.username)}
             </h1>
-            <p className="text-slate-400 text-lg">Create a workspace or continue coding with your team.</p>
+            <p className="text-slate-400 text-base sm:text-lg">Create a workspace or continue coding with your team.</p>
           </div>
 
           <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
             
             {/* Left Column - Actions */}
-            <div className="lg:col-span-4 flex flex-col gap-6">
+            <div className="lg:col-span-4 flex flex-col gap-3 sm:gap-6">
               
               {/* Tab Selector */}
               <div className="flex bg-[#121016] p-1.5 rounded-2xl shadow-inner border border-white/5">
@@ -265,7 +268,7 @@ export default function Dashboard() {
               )}
 
               {/* Action Card */}
-              <div className="bg-[#121016] border border-white/5 rounded-3xl p-8 shadow-2xl mt-2">
+              <div className="bg-[#121016] border border-white/5 rounded-3xl p-4 sm:p-8 shadow-2xl mt-2">
                 {tab === 'create' ? (
                   <form onSubmit={handleCreate} className="space-y-5">
                     <div>
@@ -380,11 +383,11 @@ export default function Dashboard() {
               </div>
 
               {rooms.length > 0 ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
                   {rooms.slice(0, 3).map(room => {
                     const theme = LANG_THEME[room.language] || { bg: 'bg-slate-500/10', text: 'text-slate-400' };
                     return (
-                    <div key={room.id} className="bg-[#121016] border border-white/5 rounded-3xl p-6 flex flex-col hover:border-white/10 transition-colors shadow-xl w-full">
+                    <div key={room.id} className="bg-[#121016] border border-white/5 rounded-3xl p-4 sm:p-6 flex flex-col hover:border-white/10 transition-colors shadow-xl w-full">
                       
                       <div className="flex items-start justify-between mb-8">
                         <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${theme.bg} ${theme.text}`}>
@@ -392,7 +395,7 @@ export default function Dashboard() {
                         </div>
                         <div className="relative">
                           <button 
-                            className="text-slate-500 hover:text-white transition-colors mt-1" 
+                            className="text-slate-500 hover:text-white transition-colors grid place-items-center w-11 h-11 -mr-2"
                             aria-label={`Actions for ${room.name}`}
                             onClick={e => { e.stopPropagation(); setActiveDropdown(activeDropdown === room.id ? null : room.id); }}
                           >
@@ -403,20 +406,20 @@ export default function Dashboard() {
                             <div className="absolute right-0 mt-2 w-48 bg-[#1A1625] border border-white/10 rounded-xl shadow-2xl py-1 z-10 animate-in fade-in zoom-in-95 duration-100">
                               <button 
                                 onClick={(e) => { e.stopPropagation(); openRenameModal(room); }}
-                                className="w-full text-left px-4 py-2 text-sm text-slate-300 hover:text-white hover:bg-white/5 transition-colors flex items-center gap-2"
+                                className="w-full text-left px-4 py-3 md:py-2 text-sm text-slate-300 hover:text-white hover:bg-white/5 transition-colors flex items-center gap-2"
                               >
                                 <FiEdit2 className="w-4 h-4 text-purple-400" />
                                 Rename Room
                               </button>
                               <button 
                                 onClick={(e) => { e.stopPropagation(); setShareModal(room); setActiveDropdown(null); }}
-                                className="w-full text-left px-4 py-2 text-sm text-slate-300 hover:text-white hover:bg-white/5 transition-colors"
+                                className="w-full text-left px-4 py-3 md:py-2 text-sm text-slate-300 hover:text-white hover:bg-white/5 transition-colors"
                               >
                                 Share Workspace
                               </button>
                               <button 
                                 onClick={(e) => { e.stopPropagation(); handleDeleteRoom(room); }}
-                                className="w-full text-left px-4 py-2 text-sm text-red-400 hover:text-red-300 hover:bg-red-400/10 transition-colors"
+                                className="w-full text-left px-4 py-3 md:py-2 text-sm text-red-400 hover:text-red-300 hover:bg-red-400/10 transition-colors"
                               >
                                 Delete Room
                               </button>
@@ -433,7 +436,7 @@ export default function Dashboard() {
                       </div>
 
                       <div className="mt-auto">
-                        <div className="flex items-center gap-5 text-xs text-slate-500 font-medium mb-6">
+                        <div className="flex flex-wrap items-center gap-3 sm:gap-5 text-xs text-slate-500 font-medium mb-6">
                           <div className="flex items-center gap-2">
                             <FiCalendar className="w-4 h-4" />
                             {new Date(room.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}
@@ -452,19 +455,19 @@ export default function Dashboard() {
                   )})}
                 </div>
               ) : (
-                <div className="flex flex-col items-center justify-center h-full min-h-[300px] bg-[#121016] border border-white/5 rounded-3xl p-12">
+                <div className="flex flex-col items-center justify-center h-full min-h-[300px] bg-[#121016] border border-white/5 rounded-3xl p-5 sm:p-12">
                   <div className="w-16 h-16 bg-[#2D2342] rounded-full flex items-center justify-center mb-4 text-[#A78BFA]">
                     <FiTerminal className="w-8 h-8" />
                   </div>
                   <h3 className="text-lg font-semibold text-white mb-2">No active workspaces</h3>
-                  <p className="text-slate-400 text-sm max-w-xs text-center">Create your first room on the left to start collaborating in real-time.</p>
+                  <p className="text-slate-400 text-sm max-w-xs text-center">Create your first room to start collaborating in real-time.</p>
                 </div>
               )}
             </div>
           </div>
 
           {/* Pro Tip Banner */}
-          <div className="w-full mt-10 bg-[#121016] border border-white/5 rounded-3xl p-8 flex items-center justify-between shadow-2xl relative overflow-hidden">
+          <div className="w-full mt-10 bg-[#121016] border border-white/5 rounded-3xl p-4 sm:p-8 flex items-center justify-between shadow-2xl relative overflow-hidden">
             <div className="flex items-center gap-6 relative z-10">
               <div className="w-14 h-14 bg-[#2D2342] rounded-full flex items-center justify-center text-[#A78BFA] shadow-inner shrink-0">
                 <FiZap className="w-6 h-6" />
@@ -506,7 +509,7 @@ export default function Dashboard() {
           />
           
           {/* Modal Content */}
-          <div className="relative w-full max-w-md bg-[#0f0f13]/95 backdrop-blur-2xl border border-white/10 rounded-3xl p-8 shadow-[0_0_50px_-12px_rgba(139,92,246,0.3)] animate-in fade-in zoom-in-95 duration-200 mx-4">
+          <div className="relative max-h-[90dvh] overflow-y-auto w-full max-w-md bg-[#0f0f13]/95 backdrop-blur-2xl border border-white/10 rounded-3xl p-4 sm:p-8 shadow-[0_0_50px_-12px_rgba(139,92,246,0.3)] animate-in fade-in zoom-in-95 duration-200 mx-4">
             <div className="flex items-center justify-between mb-6">
               <h3 className="text-2xl font-bold text-white flex items-center gap-2">
                 <FiEdit2 className="w-5 h-5 text-purple-400" />
@@ -536,7 +539,7 @@ export default function Dashboard() {
                   placeholder="Enter workspace name..."
                   autoFocus
                   disabled={renameLoading}
-                  className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:border-purple-500/80 focus:ring-1 focus:ring-purple-500 transition-all text-sm"
+                  className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:border-purple-500/80 focus:ring-1 focus:ring-purple-500 transition-all text-base sm:text-sm"
                 />
               </div>
 

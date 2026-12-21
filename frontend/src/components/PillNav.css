@@ -377,9 +377,13 @@
 
 .pill-nav__panel {
   position: absolute;
+  min-width: 9rem;
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
   top: 0;
   right: 0;
-  left: 0;
+  left: auto;
+  width: 100%;
   z-index: 1;
   padding: calc(var(--pn-h) + 10px) 6px 6px;
   border-radius: 24px;
@@ -428,7 +432,7 @@
   flex: none;
 }
 
-.pill-nav__row:hover {
+.pill-nav__row:hover, .pill-nav__row:focus-visible {
   background: var(--pn-row-hover);
 }
 
@@ -441,7 +445,9 @@
 .pill-nav__measure {
   position: absolute;
   top: 0;
-  left: 0;
+  /* Measure at natural width without extending the editor's scroll area. */
+  right: 0;
+  width: max-content;
   display: flex;
   gap: 2px;
   visibility: hidden;

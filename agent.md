@@ -39,3 +39,17 @@ Every AI agent working on this repository must log each task here, including inv
 - **Work done** — Prepared a two-parent merge retaining the original Render directory and placing the new gateway in isolated-web-runner. Kept immediate Stop as the default. Updated deployment paths and documented the staging flag.
 - **Verification** — Confirmed identical production runner Git trees, 85 passing backend tests, successful frontend build and clean runtime audits for all three packages. Before push, backend health showed a connected database and the runner reported 37 languages. Linux isolation tests require a separate target host.
 - **Resume here** — Verify main and public health after push. Keep production on the current runner until the [staging checklist](isolated-web-runner/README.md#verify) passes.
+
+### 2026-12-21 20:13 UTC — Codex — Optimize mobile layout
+- **Status** — Complete
+- **Picked up from** — main at 4531076 with previous handoffs and untracked Skills/.
+- **Work done** — Adjusted landing effects, login spacing, dashboard and room navigation, responsive editor, language menu, output and chat controls. Fixed sideways scrolling when tapping the collapsed menu.
+- **Verification** — Node 22 frontend build passed with large chunk warning. Three runtime audits clean. Chrome touch emulation checked 320, 390, 768, 1024 and 1440px plus 640x320 editor, including menu, language, typing, Run, Stop and chat. Auth and room data mocked. Physical phones and live execution untested. Backend, persistence, isolation and ad tests skipped because only frontend changed.
+- **Resume here** — Optional physical device and live runner checks.
+
+### 2026-12-21 20:21 UTC — Codex — Publish mobile optimizations
+- **Status** — Complete
+- **Picked up from** — main at 4531076 with mobile changes, local handoffs and untracked Skills/.
+- **Work done** — Prepared the ten mobile frontend files and both related handoffs for main. Excluded unrelated local notes and tools.
+- **Verification** — Fetched origin/main at the same base. Staged frontend whitespace and credential review passed. Used the preceding Node 22 build, browser checks and audits for the unchanged frontend.
+- **Resume here** — After committing, push main and verify the remote commit.

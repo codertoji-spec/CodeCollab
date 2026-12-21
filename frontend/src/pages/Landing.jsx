@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import useCompactLayout from '../hooks/useCompactLayout'
 import ParticleText from '../components/ParticleText'
 import WarpText from '../components/WarpText'
 import GradientWaves from '../components/GradientWaves'
@@ -20,6 +21,7 @@ const hslToHex = (h, s, l) => {
 };
 
 export default function Landing() {
+  const compact = useCompactLayout();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
   const [hue, setHue] = useState(0);
@@ -42,6 +44,7 @@ export default function Landing() {
   }, [])
 
   useEffect(() => {
+    if (compact) return;
     let animationFrameId;
     const animate = () => {
       setHue(h => (h + 0.165) % 360); // Slowly loop RGB hues
@@ -49,10 +52,10 @@ export default function Landing() {
     };
     animate();
     return () => cancelAnimationFrame(animationFrameId);
-  }, []);
+  }, [compact]);
 
   return (
-    <div className="min-h-screen flex flex-col relative overflow-hidden bg-dark-900">
+    <div className="min-h-[100svh] flex flex-col relative overflow-hidden bg-dark-900">
       
       {/* Background Layer */}
       <div className="absolute inset-0 z-0">
@@ -70,7 +73,7 @@ export default function Landing() {
           zoom={1.0}
           height={5.5}
           fogDepth={15}
-          detail="medium"
+          detail={compact ? 'low' : 'medium'}
           brightness={1.0}
           opacity={1.0}
           mouseInteraction={true}
@@ -81,9 +84,9 @@ export default function Landing() {
       </div>
 
       {/* Content Layer */}
-      <div className="relative z-10 flex flex-col min-h-screen pointer-events-none">
+      <div className="relative z-10 flex flex-col min-h-[100svh] pointer-events-none">
         {/* Navbar */}
-        <nav className="flex items-center justify-end px-8 py-5 pointer-events-auto">
+        <nav className="flex items-center justify-end px-4 py-2 md:px-8 md:py-5 pointer-events-auto">
           <div className="flex items-center gap-3">
             {user ? (
               <>
@@ -124,7 +127,7 @@ export default function Landing() {
               </>
             ) : (
               <Link to="/login" className="relative block" style={{ width: '120px', height: '50px' }}>
-                <WarpText
+                {compact ? <span className="flex h-full items-center justify-end text-base font-bold">Sign In</span> : <WarpText
                   text="Sign In"
                   color="#ffffff"
                   warpStrength={0.08}
@@ -137,16 +140,16 @@ export default function Landing() {
                   fontSize="1.1rem"
                   fontWeight={700}
                   style={{ width: '100%', height: '100%', minHeight: 'auto' }}
-                />
+                />}
               </Link>
             )}
           </div>
         </nav>
 
         {/* Hero */}
-        <div data-main-content tabIndex={-1} role="main" className="flex-1 flex flex-col items-center justify-center text-center px-6 py-20 fade-in-up">
-          <div className="mb-8 drop-shadow-2xl pointer-events-auto" style={{ width: '100%', maxWidth: '800px', height: '160px' }}>
-            <ParticleText
+        <div data-main-content tabIndex={-1} role="main" className="flex-1 flex flex-col items-center justify-center text-center px-4 py-6 md:px-6 md:py-20 fade-in-up">
+          <div className="mb-6 md:mb-8 drop-shadow-2xl pointer-events-auto w-full max-w-[800px] h-24 md:h-40 flex items-center justify-center">
+            {compact ? <span aria-hidden="true" className="text-[min(12vw,5rem)] font-extrabold tracking-tight text-white">CodeCollab</span> : <ParticleText
               text="CODECOLLAB"
               particleSize={4}
               density={4}
@@ -163,7 +166,7 @@ export default function Landing() {
               fontWeight={900}
               fontFamily="inherit"
               glow={true}
-            />
+            />}
           </div>
 
           <h1 className="sr-only">CodeCollab — Real-time Collaborative Code Editor</h1>

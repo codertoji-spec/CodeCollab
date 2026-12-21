@@ -119,17 +119,18 @@ export default function MyRooms() {
       <div className="relative z-10 flex flex-col h-full flex-1 pointer-events-none">
         
         {/* Navbar */}
-        <nav className="flex items-center justify-between px-6 py-4 bg-black/30 backdrop-blur-md border-b border-white/5 pointer-events-auto">
+        <nav className="flex items-center justify-between px-3 py-2 sm:px-6 sm:py-4 bg-black/30 backdrop-blur-md border-b border-white/5 pointer-events-auto">
           <div className="flex items-center gap-3 cursor-pointer" onClick={() => navigate('/')}>
             <ShinyText
               text="CodeCollab"
               speed={2.5}
               color="#b5b5b5"
               shineColor="#ffffff"
-              className="text-2xl font-extrabold tracking-tight cursor-default"
+              className="text-lg sm:text-2xl font-extrabold tracking-tight cursor-default"
             />
           </div>
 
+          <Link to="/dashboard" className="md:hidden ml-auto mr-3 inline-flex min-h-11 items-center px-2 text-sm font-semibold text-purple-300">Dashboard</Link>
           {/* Center Nav Items */}
           <div className="absolute left-1/2 -translate-x-1/2 hidden md:flex items-center gap-2 bg-[#1A1625] px-4 py-2 rounded-[2rem] border border-white/5">
             <GooeyNav 
@@ -146,7 +147,7 @@ export default function MyRooms() {
             <button 
               type="button"
               aria-label="User profile menu"
-              className="flex items-center justify-center bg-white/5 w-10 h-10 rounded-full border border-white/10 shadow-lg relative z-20 cursor-pointer hover:border-purple-500/50 transition-colors focus:outline-none focus:ring-2 focus:ring-purple-400"
+              className="flex items-center justify-center bg-white/5 w-11 h-11 sm:w-10 sm:h-10 rounded-full border border-white/10 shadow-lg relative z-20 cursor-pointer hover:border-purple-500/50 transition-colors focus:outline-none focus:ring-2 focus:ring-purple-400"
               onClick={() => setProfileDropdownOpen(!profileDropdownOpen)}
             >
               {user?.avatar_url ? (
@@ -166,7 +167,7 @@ export default function MyRooms() {
                 </div>
                 <button 
                   onClick={(e) => { e.stopPropagation(); logout(); }}
-                  className="w-full text-left px-4 py-2 text-sm text-red-400 hover:text-red-300 hover:bg-red-400/10 transition-colors flex items-center gap-2"
+                  className="w-full text-left px-4 py-3 md:py-2 text-sm text-red-400 hover:text-red-300 hover:bg-red-400/10 transition-colors flex items-center gap-2"
                 >
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
@@ -179,13 +180,13 @@ export default function MyRooms() {
         </nav>
 
         {/* Content */}
-        <div data-main-content tabIndex={-1} role="main" className="flex-1 max-w-[1400px] mx-auto w-full px-6 py-12 pointer-events-auto flex flex-col">
-          <div className="mb-10 text-left w-full flex items-center justify-between">
+        <div data-main-content tabIndex={-1} role="main" className="flex-1 max-w-[1400px] mx-auto w-full px-4 py-6 sm:px-6 sm:py-12 pointer-events-auto flex flex-col">
+          <div className="mb-5 sm:mb-10 text-left w-full flex items-center justify-between">
             <div>
-              <h1 className="text-4xl font-extrabold tracking-tight mb-2 text-white drop-shadow-md">
+              <h1 className="text-2xl sm:text-4xl [overflow-wrap:anywhere] font-extrabold tracking-tight mb-2 text-white drop-shadow-md">
                 My Rooms
               </h1>
-              <p className="text-slate-400 text-lg">Browse your entire workspace history.</p>
+              <p className="text-slate-400 text-base sm:text-lg">Browse your entire workspace history.</p>
             </div>
           </div>
 
@@ -198,7 +199,7 @@ export default function MyRooms() {
               {rooms.map(room => {
                 const theme = LANG_THEME[room.language] || { bg: 'bg-slate-500/10', text: 'text-slate-400' };
                 return (
-                  <div key={room.id} className="bg-[#121016] border border-white/5 rounded-3xl p-6 flex flex-col hover:border-white/10 transition-colors shadow-xl w-full">
+                  <div key={room.id} className="bg-[#121016] border border-white/5 rounded-3xl p-4 sm:p-6 flex flex-col hover:border-white/10 transition-colors shadow-xl w-full">
                     
                     <div className="flex items-start justify-between mb-8">
                       <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${theme.bg} ${theme.text}`}>
@@ -206,7 +207,7 @@ export default function MyRooms() {
                       </div>
                       <div className="relative">
                         <button 
-                          className="text-slate-500 hover:text-white transition-colors mt-1" 
+                          className="text-slate-500 hover:text-white transition-colors grid place-items-center w-11 h-11 -mr-2"
                           aria-label={`Actions for ${room.name}`}
                           onClick={e => { e.stopPropagation(); setActiveDropdown(activeDropdown === room.id ? null : room.id); }}
                         >
@@ -217,20 +218,20 @@ export default function MyRooms() {
                           <div className="absolute right-0 mt-2 w-48 bg-[#1A1625] border border-white/10 rounded-xl shadow-2xl py-1 z-10 animate-in fade-in zoom-in-95 duration-100">
                             <button 
                               onClick={(e) => { e.stopPropagation(); openRenameModal(room); }}
-                              className="w-full text-left px-4 py-2 text-sm text-slate-300 hover:text-white hover:bg-white/5 transition-colors flex items-center gap-2"
+                              className="w-full text-left px-4 py-3 md:py-2 text-sm text-slate-300 hover:text-white hover:bg-white/5 transition-colors flex items-center gap-2"
                             >
                               <FiEdit2 className="w-4 h-4 text-purple-400" />
                               Rename Room
                             </button>
                             <button 
                               onClick={(e) => { e.stopPropagation(); setShareModal(room); setActiveDropdown(null); }}
-                              className="w-full text-left px-4 py-2 text-sm text-slate-300 hover:text-white hover:bg-white/5 transition-colors"
+                              className="w-full text-left px-4 py-3 md:py-2 text-sm text-slate-300 hover:text-white hover:bg-white/5 transition-colors"
                             >
                               Share Workspace
                             </button>
                             <button 
                               onClick={(e) => { e.stopPropagation(); handleDeleteRoom(room); }}
-                              className="w-full text-left px-4 py-2 text-sm text-red-400 hover:text-red-300 hover:bg-red-400/10 transition-colors"
+                              className="w-full text-left px-4 py-3 md:py-2 text-sm text-red-400 hover:text-red-300 hover:bg-red-400/10 transition-colors"
                             >
                               Delete Room
                             </button>
@@ -268,7 +269,7 @@ export default function MyRooms() {
               })}
             </div>
           ) : (
-            <div className="flex flex-col items-center justify-center flex-1 min-h-[300px] bg-[#121016] border border-white/5 rounded-3xl p-12">
+            <div className="flex flex-col items-center justify-center flex-1 min-h-[300px] bg-[#121016] border border-white/5 rounded-3xl p-5 sm:p-12">
               <div className="w-16 h-16 bg-[#2D2342] rounded-full flex items-center justify-center mb-4 text-[#A78BFA]">
                 <FiTerminal className="w-8 h-8" />
               </div>
@@ -306,7 +307,7 @@ export default function MyRooms() {
           />
           
           {/* Modal Content */}
-          <div className="relative w-full max-w-md bg-[#0f0f13]/95 backdrop-blur-2xl border border-white/10 rounded-3xl p-8 shadow-[0_0_50px_-12px_rgba(139,92,246,0.3)] animate-in fade-in zoom-in-95 duration-200 mx-4">
+          <div className="relative max-h-[90dvh] overflow-y-auto w-full max-w-md bg-[#0f0f13]/95 backdrop-blur-2xl border border-white/10 rounded-3xl p-4 sm:p-8 shadow-[0_0_50px_-12px_rgba(139,92,246,0.3)] animate-in fade-in zoom-in-95 duration-200 mx-4">
             <div className="flex items-center justify-between mb-6">
               <h3 className="text-2xl font-bold text-white flex items-center gap-2">
                 <FiEdit2 className="w-5 h-5 text-purple-400" />
@@ -336,7 +337,7 @@ export default function MyRooms() {
                   placeholder="Enter workspace name..."
                   autoFocus
                   disabled={renameLoading}
-                  className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:border-purple-500/80 focus:ring-1 focus:ring-purple-500 transition-all text-sm"
+                  className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:border-purple-500/80 focus:ring-1 focus:ring-purple-500 transition-all text-base sm:text-sm"
                 />
               </div>
 

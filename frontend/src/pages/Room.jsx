@@ -7,6 +7,7 @@ import axios from 'axios'
 import { io } from 'socket.io-client'
 import * as Y from 'yjs'
 import { MonacoBinding } from 'y-monaco'
+import useCompactLayout from '../hooks/useCompactLayout'
 import { useAuth } from '../context/AuthContext'
 import VersionHistory from '../components/VersionHistory'
 import WorkspaceLoader from '../components/WorkspaceLoader'
@@ -76,6 +77,7 @@ function injectCursorStyle(socketId, color, username) {
 export default function Room({ theme }) {
   const { roomId } = useParams()
   const navigate = useNavigate()
+  const compact = useCompactLayout()
   const { user } = useAuth()
 
   const [roomName, setRoomName] = useState('')
@@ -826,7 +828,7 @@ export default function Room({ theme }) {
     <div className="editor-room h-screen bg-dark-900 flex flex-col overflow-hidden">
       <pre className="print-source" ref={printSource} />
       {/* ── Top bar ─────────────────────────────────────────────────────── */}
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2 glass-nav flex-shrink-0 relative z-50">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:gap-3 sm:px-4 py-2 glass-nav flex-shrink-0 relative z-50">
         <div className="flex items-center gap-3">
           <RoomTitle name={roomName} isEditor={isEditor} saveStatus={saveStatus} theme={theme} />
 
@@ -856,8 +858,9 @@ export default function Room({ theme }) {
         </div>
 
         {/* React Bits PillNav + Animated Language Dropdown on Logo Click */}
-        <div className="relative lang-select-container z-50">
+        <div className="relative lang-select-container z-50 min-w-0 max-w-full md:flex md:flex-1 md:justify-end">
           <PillNav
+            collapse={compact ? 'always' : 'auto'}
             logo={getLangIcon(language)}
             logoAlt={`Language: ${getLangDisplay(language)}`}
             logoHref="#language"
@@ -873,7 +876,8 @@ export default function Room({ theme }) {
             hoverEffect="fill"
             indicator="dot"
             surface="glass"
-            size="sm"
+            size={compact ? 'md' : 'sm'}
+            onMenuToggle={open => { if (open) setLangDropdownOpen(false) }}
             highlightColor="#10b981"
             defaultActiveIndex={isEditor ? 1 : 0}
             items={[
@@ -914,7 +918,7 @@ export default function Room({ theme }) {
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: -8, scale: 0.96 }}
                 transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-                className="absolute top-full left-0 mt-2 bg-[#1A1625]/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl py-1.5 z-50 min-w-[220px] max-h-[400px] overflow-y-auto origin-top-left"
+                className="absolute top-full right-0 mt-2 bg-[#1A1625]/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl py-1.5 z-50 min-w-[220px] max-h-[min(400px,65dvh)] room-language-list overflow-y-auto origin-top-right"
               >
                 {(() => {
                   const grouped = getLanguagesByCategory()
@@ -925,9 +929,9 @@ export default function Room({ theme }) {
                       <div key={cat}>
                         <div className="px-3 py-1.5 text-[10px] font-semibold text-slate-500 uppercase tracking-wider sticky top-0 bg-[#1A1625]/95 border-b border-white/5">{cat}</div>
                         {langs.map(l => (
-                          <div
+                          <button type="button"
                             key={l}
-                            className={`flex items-center gap-2.5 px-3 py-2 cursor-pointer transition-colors text-xs ${language === l ? 'bg-emerald-500/20 text-emerald-200 font-medium' : 'text-slate-300 hover:bg-white/5 hover:text-white'}`}
+                            className={`flex w-full items-center gap-2.5 px-3 py-3.5 md:py-2 cursor-pointer transition-colors text-xs ${language === l ? 'bg-emerald-500/20 text-emerald-200 font-medium' : 'text-slate-300 hover:bg-white/5 hover:text-white'}`}
                             onClick={() => {
                               handleLanguageChange(l)
                               setLangDropdownOpen(false)
@@ -935,7 +939,7 @@ export default function Room({ theme }) {
                           >
                             <span className="flex items-center justify-center w-4 h-4">{getLangIcon(l)}</span>
                             <span>{getLangDisplay(l)}</span>
-                          </div>
+                          </button>
                         ))}
                       </div>
                     )
@@ -959,10 +963,11 @@ export default function Room({ theme }) {
               onMount={handleEditorMount}
               theme={theme === 'light' ? 'vs' : 'vs-dark'}
               options={{
-                fontSize: 14,
+                fontSize: compact ? 16 : 14,
+                lineNumbersMinChars: compact ? 2 : 5,
                 fontFamily: 'JetBrains Mono, Fira Code, monospace',
                 fontLigatures: true,
-                minimap: { enabled: true },
+                minimap: { enabled: !compact },
                 scrollBeyondLastLine: false,
                 readOnly: !isEditor,
                 automaticLayout: true,
@@ -980,19 +985,19 @@ export default function Room({ theme }) {
           {(output || (isEditor && usesBatchInput)) && (
             <div
               aria-label="Output console"
-              className="border-t border-dark-600 bg-dark-800 flex-shrink-0 flex flex-col relative"
+              className="max-h-[60%] overflow-y-auto border-t border-dark-600 bg-dark-800 flex-shrink-0 flex flex-col relative"
               style={{ height: `${outputHeight}px` }}
             >
               <div
                 role="separator"
                 aria-orientation="horizontal"
                 aria-label="Resize output panel"
-                onPointerDown={(e) => startPanelResize(e, outputHeight, setOutputHeight, 110, Math.max(260, Math.floor(window.innerHeight * 0.7)))}
-                className="group h-2 -mt-1 w-full cursor-row-resize flex items-center justify-center flex-shrink-0 touch-none"
+                onPointerDown={(e) => startPanelResize(e, e.currentTarget.parentElement.offsetHeight, setOutputHeight, 110, Math.max(260, Math.floor(window.innerHeight * 0.7)))}
+                className="group h-5 md:h-2 md:-mt-1 w-full cursor-row-resize flex items-center justify-center flex-shrink-0 touch-none"
               >
                 <span className="w-10 h-0.5 rounded-full bg-dark-500 group-hover:bg-sky-400 transition-colors" />
               </div>
-              <div className="flex items-center justify-between px-4 py-2 border-b border-dark-700 flex-shrink-0">
+              <div className="flex flex-wrap items-center justify-between gap-1 px-2 pb-1 md:px-4 md:py-2 border-b border-dark-700 flex-shrink-0">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-medium text-slate-400 uppercase tracking-wide">Output</span>
                   {output && <span
@@ -1032,13 +1037,13 @@ export default function Room({ theme }) {
                       setOutput(null)
                     }}
                     aria-label="Close output panel"
-                    className="text-slate-500 hover:text-slate-200 text-sm"
+                    className="text-slate-400 hover:text-slate-200 text-xl w-10 h-10 md:w-auto md:h-auto md:text-sm"
                   >
                     ×
                   </button>}
                 </div>
               </div>
-              <div ref={consoleRef} className="flex-1 min-h-0 overflow-auto px-4 py-3 font-mono text-xs text-slate-200">
+              <div ref={consoleRef} className="flex-1 min-h-[3.5rem] overflow-auto px-4 py-3 font-mono text-xs text-slate-200">
                 {output && <pre className="whitespace-pre-wrap [overflow-wrap:anywhere]">
                   {output.compilerMessage && <span className="text-yellow-400">{output.compilerMessage}{'\n'}</span>}
                   {transcript === undefined ? <>
@@ -1060,7 +1065,7 @@ export default function Room({ theme }) {
                       maxLength={9999}
                       rows={Math.min(5, (interactiveRunning ? runtimeInput : stdin).split('\n').length)}
                       placeholder={interactiveRunning ? 'Enter to send · Shift+Enter for a new line' : 'Enter to run · Shift+Enter for a new line'}
-                      className="min-w-0 flex-1 resize-none bg-transparent text-slate-100 placeholder-slate-400 focus-visible:outline focus-visible:outline-1 focus-visible:outline-sky-400"
+                      className="min-w-0 flex-1 text-base md:text-xs resize-none bg-transparent text-slate-100 placeholder-slate-400 focus-visible:outline focus-visible:outline-1 focus-visible:outline-sky-400"
                     />
                     <button type="submit" className="ml-2 text-sky-300 hover:text-white">{interactiveRunning ? 'Send' : 'Run'}</button>
                   </form>

@@ -744,6 +744,7 @@ const PillNav = ({
             onClick={event => {
               if (onLogoClick) {
                 event.preventDefault();
+                if (open) toggle();
                 onLogoClick(event);
               }
             }}

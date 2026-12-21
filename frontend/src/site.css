@@ -63,6 +63,22 @@ body { background-color: var(--site-bg); color: var(--site-ink); }
 [data-theme="light"] #site-content > div > .absolute.inset-0:first-child { opacity: .12; }
 [data-theme="light"] #site-content input { color: var(--site-ink); }
 .print-source { display: none; }
+@media screen {
+  /* Keep the editor and first-visit consent controls within one viewport. */
+  #root:has(.editor-room) { display: flex; flex-direction: column; height: 100dvh; }
+  #site-content:has(.editor-room) { flex: 1; min-height: 0; }
+  #site-content .editor-room { height: 100%; container-type: size; }
+  .editor-room .pill-nav__panel { max-height: calc(100cqh - 1rem); }
+  .editor-room .pill-nav__menu { overflow-y: auto; max-height: calc(100cqh - var(--pn-h) - 2rem); }
+  .editor-room .room-language-list { max-height: min(400px, 100cqh - 5rem); }
+  [data-theme="light"] .text-purple-300 { color: #6d28d9; }
+}
+@media screen and (max-width: 767px) {
+  .cookie-choice button, .password-field button { min-height: 44px; }
+  .cookie-choice { font-size: .8125rem; gap: 0 1rem; padding-block: .375rem; }
+  .cookie-choice span { flex: 1 1 16rem; }
+  .editor-room [aria-label="Output console"] button { min-height: 36px; min-width: 36px; }
+}
 @media print {
   @page { margin: 15mm; }
   body, #site-content { background: white !important; color: black !important; }

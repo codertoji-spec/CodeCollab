@@ -175,4 +175,6 @@ button.room-chat-chip:hover { border-color: var(--chat-muted); }
 
 @media (max-width: 767px) {
   .room-chat { position: absolute; z-index: 30; inset: 0; border: 0; }
+  .room-chat-form textarea { font-size: 16px; }
+  .room-chat-icon { width: 44px; height: 44px; }
 }
