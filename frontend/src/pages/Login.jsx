@@ -22,11 +22,7 @@ export default function Login() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [statusMessage, setStatusMessage] = useState({ type: '', text: '' })
 
-  usePageMeta({
-    title: view === 'login' ? 'Sign In' : view === 'signup' ? 'Create Account' : view === 'otp' ? 'Verify Email' : 'Reset Password',
-    description: 'Sign in or create your CodeCollab account to write, review, and execute code in real-time.',
-    path: '/login'
-  });
+  usePageMeta({ title: view === 'login' ? undefined : view === 'signup' ? 'Create Account' : view === 'otp' ? 'Verify Email' : 'Reset Password' });
 
   useEffect(() => {
     let interval;
@@ -197,6 +193,7 @@ export default function Login() {
           {/* Logo & Header */}
           <div className="text-center -mb-8 fade-in-up flex flex-col items-center relative z-20 pointer-events-none">
             <div className="w-full flex justify-center pointer-events-auto h-28 sm:h-40 -mt-5">
+              <h1 className="sr-only">{view === 'login' ? 'Sign in to CodeCollab' : view === 'signup' ? 'Create an account' : view === 'otp' ? 'Verify email' : 'Reset password'}</h1>
               <WarpText
                 text={view === 'login' ? 'WELCOME BACK' : view === 'signup' ? 'CREATE ACCOUNT' : view === 'otp' ? 'VERIFY EMAIL' : 'RESET PASSWORD'}
                 color="#cbd5e1"

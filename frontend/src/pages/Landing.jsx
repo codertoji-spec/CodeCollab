@@ -27,11 +27,7 @@ export default function Landing() {
   const [hue, setHue] = useState(0);
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
 
-  usePageMeta({
-    title: 'CodeCollab — Real-time Collaborative Code Editor',
-    description: 'Collaborate, edit, and run code live with developers worldwide. Multi-cursor editing, Yjs CRDT real-time sync, and compiler support for 60+ languages.',
-    path: '/'
-  });
+  usePageMeta();
 
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -126,7 +122,7 @@ export default function Landing() {
                 </div>
               </>
             ) : (
-              <Link to="/login" className="relative block" style={{ width: '120px', height: '50px' }}>
+              <Link aria-label="Sign in to CodeCollab" to="/login" className="relative block" style={{ width: '120px', height: '50px' }}>
                 {compact ? <span className="flex h-full items-center justify-end text-base font-bold">Sign In</span> : <WarpText
                   text="Sign In"
                   color="#ffffff"
@@ -147,8 +143,8 @@ export default function Landing() {
         </nav>
 
         {/* Hero */}
-        <div data-main-content tabIndex={-1} role="main" className="flex-1 flex flex-col items-center justify-center text-center px-4 py-6 md:px-6 md:py-20 fade-in-up">
-          <div className="mb-6 md:mb-8 drop-shadow-2xl pointer-events-auto w-full max-w-[800px] h-24 md:h-40 flex items-center justify-center">
+        <div data-main-content tabIndex={-1} role="main" className="flex-1 flex flex-col items-center justify-center text-center px-4 py-4 md:px-6 md:py-10 fade-in-up">
+          <div className="mb-2 md:mb-4 drop-shadow-2xl pointer-events-auto w-full max-w-[800px] h-24 md:h-40 flex items-center justify-center">
             {compact ? <span aria-hidden="true" className="text-[min(12vw,5rem)] font-extrabold tracking-tight text-white">CodeCollab</span> : <ParticleText
               text="CODECOLLAB"
               particleSize={4}
@@ -169,7 +165,13 @@ export default function Landing() {
             />}
           </div>
 
-          <h1 className="sr-only">CodeCollab — Real-time Collaborative Code Editor</h1>
+          <h1 className="text-xl md:text-3xl font-bold text-white drop-shadow-lg">
+            Real-time collaborative code editor
+          </h1>
+          <p className="mt-3 mb-6 max-w-lg text-base md:text-lg text-white drop-shadow-lg [text-wrap:balance]">
+            Share a room, follow live cursors and chat as you code.
+            Run code together in 37 languages, including Python, JavaScript and C++.
+          </p>
 
           <div className="flex items-center gap-4 flex-wrap justify-center relative z-20 pointer-events-auto">
             <SpecularButton
@@ -194,6 +196,10 @@ export default function Landing() {
               {user ? 'Open Dashboard →' : 'Start Coding Free →'}
             </SpecularButton>
           </div>
+          <nav aria-label="Resources" className="mt-4 flex gap-6 text-sm text-white pointer-events-auto">
+            <Link className="py-3 underline underline-offset-4" to="/help">How to use CodeCollab</Link>
+            <Link className="py-3 underline underline-offset-4" to="/privacy">Privacy policy</Link>
+          </nav>
         </div>
       </div>
     </div>

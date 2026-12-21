@@ -5,11 +5,7 @@ import { FiArrowLeft, FiShield } from 'react-icons/fi';
 const policyLink = 'text-yellow-400 underline underline-offset-2 hover:text-yellow-300';
 
 export default function PrivacyPolicy({ openCookiePreferences }) {
-  usePageMeta({
-    title: 'Privacy Policy',
-    description: 'Learn how CodeCollab collects, uses, and protects your personal information and coding workspace data.',
-    path: '/privacy'
-  });
+  usePageMeta();
 
   return (
     <div className="min-h-screen flex flex-col bg-black text-slate-100 relative">

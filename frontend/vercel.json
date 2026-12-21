@@ -4,8 +4,7 @@
     { "source": "/", "destination": "/api/page" },
     { "source": "/:route(help|privacy|login|reset-password|setup-username|dashboard|my-rooms)", "destination": "/api/page?route=:route" },
     { "source": "/room/:id", "destination": "/api/page?route=room/:id" },
-    { "source": "/auth/google/success", "destination": "/api/page?route=auth/google/success" },
-    { "source": "/(.*)", "destination": "/index.html" }
+    { "source": "/auth/google/success", "destination": "/api/page?route=auth/google/success" }
   ],
   "headers": [
     {

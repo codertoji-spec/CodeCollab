@@ -45,7 +45,7 @@
 
     <!-- Subtitle -->
     <text x="5" y="210" font-family="system-ui, -apple-system, sans-serif" font-size="24" fill="#94A3B8" font-weight="400">
-      Multi-cursor editing, live chat, instant execution across 60+ languages.
+      Multi-cursor editing, live chat, instant execution across 37 languages.
     </text>
 
     <!-- Feature badges -->
@@ -54,7 +54,7 @@
       <text x="80" y="26" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#FACC15" text-anchor="middle">⚡ Yjs CRDT Sync</text>
 
       <rect x="180" y="0" width="170" height="42" rx="21" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.12)" />
-      <text x="265" y="26" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#A78BFA" text-anchor="middle">💻 60+ Languages</text>
+      <text x="265" y="26" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#A78BFA" text-anchor="middle">💻 37 Languages</text>
 
       <rect x="370" y="0" width="160" height="42" rx="21" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.12)" />
       <text x="450" y="26" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#38BDF8" text-anchor="middle">👥 Live Presence</text>

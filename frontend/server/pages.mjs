@@ -35,7 +35,7 @@ export default function serverPages() {
     configurePreviewServer(server) {
       server.middlewares.use(middleware(async pathname => {
         const { renderPage } = require(path.join(folder, 'render.cjs'))
-        return renderPage(await readFile(path.join(output, 'index.html'), 'utf8'), pathname)
+        return renderPage(await readFile(path.join(folder, 'template.html'), 'utf8'), pathname)
       }))
     },
     async writeBundle() {
@@ -46,7 +46,14 @@ export default function serverPages() {
         build: { ssr: 'server/render.jsx', outDir: folder, emptyOutDir: true,
           rollupOptions: { output: { format: 'cjs', entryFileNames: 'render.cjs' } } },
       })
-      await writeFile(path.join(folder, 'template.html'), await readFile(path.join(output, 'index.html')))
+      // Static files can take precedence over Vercel rewrites. Keep an unrendered
+      // template for the function and serve complete HTML at the static root.
+      const index = path.join(output, 'index.html')
+      const template = await readFile(index, 'utf8')
+      const { renderPage } = require(path.join(folder, 'render.cjs'))
+      await writeFile(path.join(folder, 'template.html'), template)
+      await writeFile(index, renderPage(template, '/'))
+      await writeFile(path.join(output, '404.html'), renderPage(template, '/404'))
     },
   }
 }

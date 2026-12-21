@@ -1,5 +1,6 @@
 import React from 'react'
-import { renderToString } from 'react-dom/server'
+import { renderToStaticMarkup, renderToString } from 'react-dom/server'
+import { pageHead } from '../src/utils/pageHead'
 import { StaticRouter } from 'react-router-dom/server.js'
 import App from '../src/App'
 
@@ -11,5 +12,16 @@ export function renderPage(template, pathname) {
   // Otherwise the browser's default form submission can serialize named fields.
   const formPage = ['/login', '/reset-password', '/setup-username'].includes(pathname.toLowerCase().replace(/\/$/, ''))
   const initial = formPage ? '<div inert>' + markup + '</div>' : markup
-  return template.replace('<div id="root"></div>', () => '<div id="root">' + initial + '</div>')
+  const { title, tags } = pageHead(pathname)
+  const head = renderToStaticMarkup(<>
+    <title>{title}</title>
+    {tags.map(([Tag, attributes, text], i) => Tag === 'script'
+      ? <script key={i} data-page-head="" {...attributes}
+          dangerouslySetInnerHTML={{ __html: text.replace(/</g, '\\u003c') }} />
+      : <Tag key={i} data-page-head="" {...attributes} />
+    )}
+  </>)
+  return template
+    .replace('<title>CodeCollab</title>', () => head)
+    .replace('<div id="root"></div>', () => '<div id="root">' + initial + '</div>')
 }

@@ -53,3 +53,10 @@ Every AI agent working on this repository must log each task here, including inv
 - **Work done** — Prepared the ten mobile frontend files and both related handoffs for main. Excluded unrelated local notes and tools.
 - **Verification** — Fetched origin/main at the same base. Staged frontend whitespace and credential review passed. Used the preceding Node 22 build, browser checks and audits for the unchanged frontend.
 - **Resume here** — After committing, push main and verify the remote commit.
+
+### 2026-12-21 20:44 UTC — Codex — Fix public page SEO
+- **Status** — Complete
+- **Picked up from** — main at 80a8c0b after Search Console review with unrelated handoffs and Skills/ local.
+- **Work done** — Shared public metadata between initial HTML and client navigation. Prerendered the homepage and 404 page, added WebSite data, improved internal links and copy, and aligned the sitemap and language count.
+- **Verification** — Node 22 build passed with chunk warnings. Both SEO regression tests passed. Chrome verified public navigation, help filtering and canonicals on the built preview. All three runtime audits clean. Backend, durability, ad and Linux isolation tests skipped because only the frontend changed.
+- **Resume here** — Push the commit, verify live HTML and monitor Google recrawling.
