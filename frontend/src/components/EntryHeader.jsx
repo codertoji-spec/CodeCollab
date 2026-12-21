@@ -44,13 +44,13 @@ function Account() {
   )
 }
 
-export default function EntryHeader({ children }) {
+export default function EntryHeader({ children, showAccount = true }) {
   return (
     <header className="entry-bar">
       <Link className="entry-brand" to="/"><FiCode strokeWidth={2.4} /> CodeCollab</Link>
       <nav aria-label="Main">
         {children}
-        <Account />
+        {showAccount && <Account />}
       </nav>
     </header>
   )

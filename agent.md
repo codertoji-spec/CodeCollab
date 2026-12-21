@@ -95,3 +95,45 @@ Every AI agent working on this repository must log each task here, including inv
 - **Work done** — Prepared the reviewed Help, Privacy and shared header changes for main. Excluded unrelated files.
 - **Verification** — Reviewed production build and browser checks from both implementation entries. Git diff check passed and upstream matched HEAD.
 - **Resume here** — Verify GitHub main and the existing Render backend and Vercel frontend after push.
+
+### 2026-12-21 22:30 UTC — Codex — Match Login to Design P
+- **Status** — Complete
+- **Picked up from** — main dcfbbf3 with earlier local handoffs and Skills/.
+- **Work done** — Restyled login, signup, recovery request and verification views using the shared header, language marks and Design P palette. Preserved auth handlers.
+- **Verification** — Production build passed with Vite warnings. Runtime audits clean. Chrome tested 320–1440px, password visibility and mock login error, registration, verification error and recovery. Checked Google URL only.
+- **Resume here** — Local only. Await review before publishing.
+
+### 2026-12-21 22:33 UTC — Codex — Enlarge login books
+- **Status** — Complete
+- **Picked up from** — main dcfbbf3 with local login redesign, handoffs and Skills/.
+- **Work done** — Enlarged login book covers and icons, adjusting space above the heading.
+- **Verification** — Frontend production build and Chrome checks at five widths passed. Runtime audits unchanged from login review.
+- **Resume here** — Local only. Await review before publishing.
+
+### 2026-12-21 22:34 UTC — Codex — Login book depth
+- **Status** — Complete
+- **Picked up from** — main dcfbbf3 with local login styling, handoffs and Skills/.
+- **Work done** — Added shaded covers, raised spines, layered page edges and contact shadows in Login.css.
+- **Verification** — Production build passed with bundle warnings. Chrome verified five widths, mocked forms and desktop and mobile book close-ups.
+- **Resume here** — Local only. Await review before publishing.
+
+### 2026-12-21 22:37 UTC — Codex — Tighten login book spacing
+- **Status** — Complete
+- **Picked up from** — main dcfbbf3 with login changes, earlier handoffs and Skills/.
+- **Work done** — Reduced book bottom margin to 14px desktop and 12px compact.
+- **Verification** — Production build and five-width Chrome checks passed. Inspected desktop and phone spacing.
+- **Resume here** — Local only. Await review before publishing.
+
+### 2026-12-21 22:39 UTC — Codex — Orange login heading
+- **Status** — Complete
+- **Picked up from** — main dcfbbf3 with login edits, handoffs and Skills/.
+- **Work done** — Colored only CodeCollab in the sign-in heading orange.
+- **Verification** — Production build passed. Verified heading and header colors at 946px and 390px in Chrome.
+- **Resume here** — Local only. Await review before publishing.
+
+### 2026-12-21 22:42 UTC — Codex — Publish login redesign
+- **Status** — In progress
+- **Picked up from** — main dcfbbf3 with login and shared header changes, local handoffs and Skills/.
+- **Work done** — Prepared the login redesign and header option for main. Excluded unrelated files.
+- **Verification** — Latest production build passed. Rechecked five viewport widths, mocked auth flows, Google link and all three runtime audits.
+- **Resume here** — Confirm remote commit, Render deployment and Vercel login.
