@@ -74,3 +74,24 @@ Every AI agent working on this repository must log each task here, including inv
 - **Work done** — Prepared the responsive homepage, language artwork, editor demo and associated handoff for the requested main push. Excluded unrelated local changes.
 - **Verification** — Node 22 production build passed with chunk warnings. Three runtime audits clean. GitHub main matched the starting commit. See implementation entry for browser checks.
 - **Resume here** — Verify remote main against the published commit. No separate deployment requested.
+
+### 2026-12-21 22:14 UTC — Codex — Match Help to Design P
+- **Status** — Complete
+- **Picked up from** — main 938013c with local handoffs and Skills/.
+- **Work done** — Shared the homepage header and palette with Help. Added responsive search, book-colored page links and FAQ layout.
+- **Verification** — Build passed with bundle size warnings. Three runtime audits clean. Chrome tested search, FAQ keyboard interaction, home navigation and width at 320–1440px plus a mock account check. Git diff check passed.
+- **Resume here** — Local only. Await review before pushing.
+
+### 2026-12-21 22:19 UTC — Codex — Match Privacy to Design P
+- **Status** — Complete
+- **Picked up from** — main 938013c with local Help and header changes, handoffs and Skills/.
+- **Work done** — Applied shared Design P header and styling to Privacy, with desktop contents and mobile section picker.
+- **Verification** — Verified all eight sections and links against original content. Chrome tested 320–1440px, section jumps, cookie focus return and Help navigation. Build passed with Vite warnings, three runtime audits clean.
+- **Resume here** — Local only. Include shared Help/header changes when publishing.
+
+### 2026-12-21 22:21 UTC — Codex — Publish Help and Privacy
+- **Status** — In progress
+- **Picked up from** — main 938013c with Help, Privacy, shared navigation changes, local handoffs and unrelated Skills/.
+- **Work done** — Prepared the reviewed Help, Privacy and shared header changes for main. Excluded unrelated files.
+- **Verification** — Reviewed production build and browser checks from both implementation entries. Git diff check passed and upstream matched HEAD.
+- **Resume here** — Verify GitHub main and the existing Render backend and Vercel frontend after push.

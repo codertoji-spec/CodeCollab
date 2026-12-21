@@ -18,7 +18,7 @@
   color-scheme: light;
 }
 body { background-color: var(--site-bg); color: var(--site-ink); }
-.site-bar, .cookie-choice, .help-page, .back-top, .skip-site {
+.site-bar, .cookie-choice, .back-top, .skip-site {
   background: var(--site-bg); color: var(--site-ink);
 }
 .site-bar {
@@ -29,26 +29,16 @@ body { background-color: var(--site-bg); color: var(--site-ink); }
 }
 .site-brand { font-weight: 700; margin-right: auto; }
 .site-bar a, .site-bar button, .cookie-choice button { padding: .4rem .25rem; }
-.site-bar :is(button,a):hover, .cookie-choice button:hover, .help-page a:hover { color: var(--site-accent); text-decoration: underline; }
+.site-bar :is(button,a):hover, .cookie-choice button:hover { color: var(--site-accent); text-decoration: underline; }
 .site-bar nav:not([hidden]) { display: grid; }
 .site-bar nav { position: absolute; right: .75rem; top: 100%; padding: .5rem .875rem; background: var(--site-panel); border: 1px solid var(--site-line); border-radius: .5rem; text-align: left; box-shadow: 0 8px 24px #0002; }
 .site-bar nav button { text-align: left; }
 .reading-progress { position: absolute; inset: auto 0 0; height: 2px; background: var(--site-accent); transform-origin: left; pointer-events: none; }
 .cookie-choice { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .3rem .9rem; padding: .5rem 1rem; font-size: .875rem; border-bottom: 1px solid var(--site-line); }
-.cookie-choice button, .support-link { font-weight: 600; text-decoration: underline; }
+.cookie-choice button { font-weight: 600; text-decoration: underline; }
 .skip-site { position: fixed; z-index: 100; top: -5rem; left: 1rem; padding: .6rem 1rem; }
 .skip-site:focus { top: .25rem; }
 .back-top { position: fixed; z-index: 35; bottom: .75rem; right: .75rem; padding: .45rem .75rem; border: 1px solid var(--site-line); border-radius: .5rem; }
-.help-page { max-width: 49rem; margin: auto; min-height: calc(100vh - 3rem); padding: clamp(1.2rem, 5vw, 4rem); }
-.help-page h1 { font-size: clamp(2rem, 5vw, 3rem); font-weight: 700; letter-spacing: -.045em; line-height: 1.1; margin-bottom: 2rem; }
-.help-page h2 { font-weight: 650; font-size: 1.4rem; margin: 1.75rem 0 .4rem; }
-.help-page input { display: block; margin: .5rem 0; width: 100%; border-radius: .45rem; padding: .7rem .9rem; border: 1px solid var(--site-line); background: var(--site-panel); }
-.help-page li, .help-page details { padding: .65rem 0; border-bottom: 1px solid var(--site-line); }
-.help-page li span { display: block; color: var(--site-muted); font-size: .875rem; }
-.help-page li a { font-weight: 600; text-decoration: underline; }
-.help-page summary { cursor: pointer; font-weight: 600; }
-.help-page details p { margin-top: .5rem; }
-.help-page .support-link { display: inline-block; margin: 2rem 0 .75rem; }
 .password-field { position: relative; }
 .password-field input { padding-right: 4.5rem; }
 .password-field button { position: absolute; z-index: 1; right: .5rem; top: 50%; transform: translateY(-50%); padding: .35rem; font-size: .8rem; font-weight: 600; }

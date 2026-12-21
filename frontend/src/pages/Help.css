@@ -1,0 +1,98 @@
+.help-page {
+  flex: 1;
+  width: min(89%, 68rem);
+  margin-inline: auto;
+  padding-block: clamp(2rem, 5vw, 5rem) 2rem;
+}
+.help-search { text-align: center; }
+.help-search h1 {
+  font-size: clamp(2.25rem, 5.6vw, 5rem);
+  line-height: 1.04;
+  letter-spacing: -.07em;
+  text-wrap: balance;
+}
+.help-field {
+  position: relative;
+  max-width: 38rem;
+  margin: 2rem auto .75rem;
+}
+.help-field svg {
+  position: absolute;
+  left: 1.25rem;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--muted);
+  pointer-events: none;
+}
+.help-field input {
+  width: 100%;
+  min-height: 3.5rem;
+  padding: .875rem 1.25rem .875rem 3.25rem;
+  background: #fffdf7;
+  border: 1px solid #24221d45;
+  border-radius: 2rem;
+}
+.help-field input::placeholder, .help-search p, .help-page small, .help-page details p {
+  color: var(--muted);
+  font-weight: 400;
+}
+.help-search p, .help-page small { font-size: .875rem; }
+.help-results {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: clamp(2rem, 6vw, 6rem);
+  margin-top: clamp(2rem, 5vw, 4rem);
+}
+.help-results section:only-child {
+  grid-column: 1 / -1;
+  width: min(100%, 38rem);
+  margin-inline: auto;
+}
+.help-page h2 {
+  font-size: clamp(1.4rem, 2.2vw, 1.75rem);
+  letter-spacing: -.045em;
+  line-height: 1.15;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid var(--rule);
+}
+.help-page li, .help-page details { border-bottom: 1px solid var(--rule); }
+.help-page li a, .help-page summary, .help-contact, .help-page .support-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.help-page li a, .help-page summary {
+  min-height: 4.75rem;
+  padding-block: .875rem;
+  font-size: 1.0625rem;
+}
+.help-page li a::before {
+  content: '';
+  width: .625rem;
+  height: 2.375rem;
+  flex: none;
+  background: var(--spine);
+  border-radius: 2px;
+  box-shadow: inset 2px 0 #0002;
+}
+.help-page li span { flex: 1; }
+.help-page li small { display: block; }
+.help-page svg { flex: none; }
+.help-page summary { cursor: pointer; list-style: none; }
+.help-page summary::-webkit-details-marker { display: none; }
+.help-page summary:hover, .help-page details[open] summary { color: var(--accent); }
+.help-page details[open] svg { transform: rotate(45deg); }
+.help-page details p { padding: 0 2rem 1.25rem 0; line-height: 1.65; }
+.help-contact { flex-wrap: wrap; margin-top: 2rem; }
+.help-page .support-link { gap: .375rem; min-height: 44px; }
+@media (max-width: 760px) {
+  .help-results { grid-template-columns: minmax(0, 1fr); }
+  .help-field { margin-top: 1.5rem; }
+  .help-field input { padding-inline: 2.75rem .75rem; }
+  .help-field svg { left: 1rem; }
+  .help-page summary { min-height: 3.75rem; font-size: 1rem; }
+  .help-contact { gap: .25rem; }
+}
