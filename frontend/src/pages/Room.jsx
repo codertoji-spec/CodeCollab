@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useBeforeUnload, useBlocker, useParams, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import Editor, { loader } from '@monaco-editor/react'
 import * as monaco from 'monaco-editor'
@@ -72,6 +72,40 @@ function injectCursorStyle(socketId, color, username) {
     .cc-selection-${safe} { background: ${color}30 !important; }
   `
   document.head.appendChild(style)
+}
+
+function RoomExitConfirmation() {
+  const dialog = useRef(null)
+  // Back from a direct link can leave the document entirely, outside the router.
+  useBeforeUnload(useCallback(event => {
+    event.preventDefault()
+    event.returnValue = true
+  }, []))
+
+  const blocker = useBlocker(({ currentLocation, nextLocation, historyAction }) =>
+    currentLocation.pathname !== nextLocation.pathname &&
+    (historyAction === 'POP' || nextLocation.pathname === '/dashboard')
+  )
+
+  useEffect(() => {
+    if (blocker.state !== 'blocked') return
+    const element = dialog.current
+    element.showModal()
+    return () => element.close()
+  }, [blocker.state])
+
+  if (blocker.state !== 'blocked') return null
+  return (
+    <dialog ref={dialog} aria-labelledby="leave-room-title" onCancel={blocker.reset}
+      className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-dark-500 bg-dark-800 p-5 text-white shadow-glass backdrop:bg-black/60">
+      <h2 id="leave-room-title" className="text-xl font-semibold">Leave this room?</h2>
+      <p className="mt-2 text-sm text-slate-300">You’ll disconnect from the live session.</p>
+      <div className="mt-5 flex justify-end gap-2">
+        <button className="rounded-xl border border-dark-500 px-4 py-3 hover:bg-dark-600" onClick={blocker.reset}>Stay</button>
+        <button className="rounded-xl bg-accent-primary px-4 py-3 font-semibold text-black hover:bg-accent-secondary" onClick={blocker.proceed}>Leave room</button>
+      </div>
+    </dialog>
+  )
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -583,7 +617,7 @@ export default function Room({ theme }) {
         socketRef.current.emit('leave-room', { roomId })
       }
     }
-    window.addEventListener('beforeunload', handleLeave)
+    window.addEventListener('pagehide', handleLeave)
 
     return () => {
       active = false
@@ -591,7 +625,7 @@ export default function Room({ theme }) {
       clearTimeout(typingTimeout.current)
       typingTimeout.current = null
       for (const timer of retryTimers) clearTimeout(timer)
-      window.removeEventListener('beforeunload', handleLeave)
+      window.removeEventListener('pagehide', handleLeave)
       handleLeave()
       yjsBindingRef.current?.destroy()
       yjsBindingRef.current = null
@@ -853,6 +887,7 @@ export default function Room({ theme }) {
 
   return (
     <div className="editor-room h-screen bg-dark-900 flex flex-col overflow-hidden">
+      <RoomExitConfirmation />
       <pre className="print-source" ref={printSource} />
       {/* ── Top bar ─────────────────────────────────────────────────────── */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:gap-3 sm:px-4 py-2 glass-nav flex-shrink-0 relative z-50">
@@ -916,9 +951,6 @@ export default function Room({ theme }) {
             ]}
             onItemClick={async (item) => {
               if (item.id === 'back') {
-                if (socketRef.current?.connected) {
-                  socketRef.current.emit('leave-room', { roomId })
-                }
                 navigate('/dashboard')
               } else if (item.id === 'run') {
                 runCode()

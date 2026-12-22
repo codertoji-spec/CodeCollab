@@ -270,3 +270,18 @@ Every AI agent working on this repository must log each task here, including inv
 - **Work done** — Prepared the frontend-only viewport fix and handoff log for main.
 - **Verification** — Remote matched the tested base. Backend and runner source matched the previous Render deployment. Whitespace check passed.
 - **Resume here** — Verify GitHub, frontend assets and Render deployment after push.
+- **Deployment outcome** — GitHub main and Render Free runner live at 58907da. Vercel production room serves the updated viewport CSS. Runner health lists 37 languages and backend reports database connected. Next check is on physical Android.
+
+### 2026-12-22 20:26 UTC — Codex — Confirm room exit
+- **Status** — Complete
+- **Picked up from** — main 58907da with local deployment log. User requested confirmation before going back from a room.
+- **Work done** — Enabled React Router blocking in main.jsx and added a Stay or Leave room dialog in Room.jsx. Browser document exits use native confirmation. Deferred socket departure until pagehide or unmount.
+- **Verification** — Chrome desktop and simulated mobile using disposable local PostgreSQL passed Stay, Escape, menu and browser Back, direct link cancel and leave. Build, both SEO tests, runtime audits and diff checks passed. Physical Android untested. Frontend install reported 17 existing advisories. Backend, persistence, Linux runner and ad suites out of scope for frontend-only change.
+- **Resume here** — Local changes ready for publication when requested.
+
+### 2026-12-22 20:28 UTC — Codex — Publish room exit confirmation
+- **Status** — In progress
+- **Picked up from** — main 58907da with tested room exit confirmation and local handoffs. User requested push and Render deployment.
+- **Work done** — Staged only the room exit changes and required handoffs for main.
+- **Verification** — Remote matches the tested base, diff check clean. Browser, build and audit results in the preceding entry. No runner source changes.
+- **Resume here** — Verify GitHub, Vercel production and the existing Free Render runner after push.
