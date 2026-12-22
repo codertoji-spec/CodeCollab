@@ -6,6 +6,7 @@ const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
 const WebSocket = require('ws');
+const { startInteractiveRunner } = require('./services/interactiveRunner');
 const cors = require('cors');
 const session = require('express-session');
 const passport = require('./config/passport');
@@ -526,18 +527,7 @@ io.on('connection', (socket) => {
     socket.to(roomId).emit('execution-result', safeResult);
   });
 
-  const closeInteractiveRunner = () => {
-    const ws = socket.data?.interactiveRunnerWs;
-    if (ws) {
-      socket.data.interactiveRunnerWs = null;
-      try {
-        if (ws.readyState === WebSocket.OPEN) {
-          ws.send(JSON.stringify({ type: 'kill' }));
-        }
-        ws.close();
-      } catch {}
-    }
-  };
+  const closeInteractiveRunner = () => socket.data.runnerSession?.cancel();
 
   onObjectEvent('interactive-run-start', ({ roomId, language: rawLang, code, stdin = '' }) => {
     if (!roomId || !socket.data?.roomId || socket.data.roomId !== roomId) return;
@@ -583,68 +573,11 @@ io.on('connection', (socket) => {
       socket.emit('interactive-run-event', { type: 'exit', exitCode: 1 });
       return;
     }
-    let ws;
-    try {
-      ws = new WebSocket(wsUrl, {
-        headers: { 'X-Runner-Secret': process.env.CPP_WEB_RUNNER_SECRET },
-        handshakeTimeout: 15_000,
-        maxPayload: 512 * 1024,
-      });
-    } catch {
-      releaseRun();
-      socket.emit('interactive-run-event', { type: 'error', error: 'Web Runner connection failed.' });
-      socket.emit('interactive-run-event', { type: 'exit', exitCode: 1 });
-      return;
-    }
-    socket.data.interactiveRunnerWs = ws;
-    let exited = false;
-    const deadline = setTimeout(() => ws.terminate(), 90_000);
-
-    ws.on('open', () => {
-      if (socket.data.interactiveRunnerWs !== ws) return;
-      ws.send(JSON.stringify({
-        type: 'start',
-        language,
-        code,
-        stdin: typeof stdin === 'string' ? stdin.slice(0, 10_000) : '',
-      }));
-    });
-
-    ws.on('message', (raw) => {
-      if (socket.data.interactiveRunnerWs !== ws) return;
-      try {
-        const msg = JSON.parse(raw.toString('utf8'));
-        if (msg.type === 'exit') {
-          exited = true;
-          if (ws.stopRequested && msg.signal === 'SIGKILL') msg.stopped = true;
-          socket.data.interactiveRunnerWs = null;
-          releaseRun();
-          ws.close();
-        }
-        socket.emit('interactive-run-event', msg);
-      } catch {}
-    });
-
-    ws.on('error', (err) => {
-      if (socket.data.interactiveRunnerWs !== ws) return;
-      socket.emit('interactive-run-event', { type: 'error', error: `Web Runner is unreachable (${err.message}).` });
-      if (!exited) {
-        exited = true;
-        socket.emit('interactive-run-event', { type: 'exit', exitCode: 1 });
-      }
-    });
-
-    ws.on('close', () => {
-      clearTimeout(deadline);
-      releaseRun();
-      if (socket.data.interactiveRunnerWs === ws) {
-        socket.data.interactiveRunnerWs = null;
-        if (!exited) {
-          exited = true;
-          socket.emit('interactive-run-event', { type: 'exit', exitCode: null });
-        }
-      }
-    });
+    startInteractiveRunner(socket, wsUrl, {
+      language,
+      code,
+      stdin: typeof stdin === 'string' ? stdin.slice(0, 10_000) : '',
+    }, releaseRun);
   });
 
   onObjectEvent('interactive-run-stdin', ({ data }) => {
@@ -666,7 +599,7 @@ io.on('connection', (socket) => {
     const ws = socket.data?.interactiveRunnerWs;
     if (!ws || ws.stopRequested) return;
     // The current Render runner only listens for kill after compilation.
-    if (process.env.CPP_WEB_RUNNER_ISOLATED !== 'true' || ws.readyState === WebSocket.CONNECTING) {
+    if (process.env.CPP_WEB_RUNNER_ISOLATED !== 'true' || ws.readyState !== WebSocket.OPEN) {
       closeInteractiveRunner();
       socket.emit('interactive-run-event', { type: 'exit', exitCode: null, stopped: true });
       return;

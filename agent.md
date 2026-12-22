@@ -221,3 +221,17 @@ Every AI agent working on this repository must log each task here, including inv
 - **Work done** — Staged the dedicated guide, routing, navigation and tests for main.
 - **Verification** — Remote matched the tested base. Both server rendering tests and staged whitespace checks passed.
 - **Resume here** — Verify the pushed revision on GitHub.
+
+### 2026-12-22 06:39 UTC — Codex — Intermittent Web Runner handshake timeout
+- **Status** — Complete
+- **Picked up from** — Clean main d505a59. Mobile screenshot shows an opening handshake timeout.
+- **Work done** — Extracted interactive WebSocket connection management. Added 30s and 40s handshake windows with one transient retry before start, cancellation and mobile status feedback. No runner or production changes.
+- **Verification** — All 90 backend tests, frontend build, two server rendering checks and three runtime audits passed. A 351px mobile Chromium test with local PostgreSQL and a fixture runner exercised HTTP 503 then a 16s upgrade, a separate unanswered handshake followed by successful retry, one start per job, input echo, Stop during retry, restart and Stop while running. Production health returned 200 but the cause of its intermittent delay was not verified.
+- **Resume here** — Local changes pending publication. Recheck after deployment with a cold production runner.
+
+### 2026-12-22 06:43 UTC — Codex — Publish runner handshake fix
+- **Status** — Complete
+- **Picked up from** — main d505a59 with tested connection retry, mobile feedback and regression tests pending.
+- **Work done** — Prepared the backend retry, regression tests and room connection indicators for main.
+- **Verification** — GitHub main matched the tested base. All 90 backend tests passed again and staged whitespace checks passed.
+- **Resume here** — Check live cold-start behavior after deployment.

@@ -38,6 +38,7 @@ const WEB_RUNNER_LANGS = new Set([
   'lisp', 'nasm', 'objectivec', 'd', 'nim', 'ada', 'fortran',
   'pascal', 'cobol', 'prolog', 'sql', 'brainfuck',
 ])
+const phaseLabels = { connecting: 'Connecting…', retrying: 'Retrying…', compiling: 'Compiling…', running: 'Running…' }
 const authHeader = () => ({ Authorization: `Bearer ${localStorage.getItem('cc_token')}` })
 
 // ─── Cursor CSS helpers ────────────────────────────────────────────────────────
@@ -716,7 +717,7 @@ export default function Room({ theme }) {
       interactiveRef.current = { output: '', error: '', compilerMessage: '', transcript: '' }
       setRunningRunner('web')
       setInteractiveRunning(true)
-      setInteractivePhase('compiling')
+      setInteractivePhase('connecting')
       setRuntimeInput('')
       setOutput({ ...interactiveRef.current, exitCode: null, runner: 'web' })
       socketRef.current.emit('interactive-run-start', { roomId, language, code })
@@ -1011,7 +1012,7 @@ export default function Room({ theme }) {
                   </span>}
                   {interactiveRunning && (
                     <span className="text-[11px] text-sky-300 animate-pulse">
-                      {interactivePhase === 'compiling' ? 'Compiling…' : 'Running…'}
+                      {phaseLabels[interactivePhase] || 'Running…'}
                     </span>
                   )}
                 </div>
@@ -1050,6 +1051,13 @@ export default function Room({ theme }) {
                     {output.output && <span>{output.output}</span>}
                     {output.error && <span className="text-red-400">{output.error}</span>}
                   </> : transcript.slice(0, promptStart)}
+                  {interactiveRunning && ['connecting', 'retrying'].includes(interactivePhase) && (
+                    <span role="status" className="text-slate-400">
+                      {interactivePhase === 'retrying'
+                        ? 'Trying to reconnect. Your code hasn’t started yet.'
+                        : 'Connecting to the Web Runner. Startup can take about a minute.'}
+                    </span>
+                  )}
                   {!output.compilerMessage && !output.output && !output.error && !transcript && !interactiveRunning && <span className="text-slate-500">(no output)</span>}
                 </pre>}
                 {isEditor && (interactivePhase === 'running' || (usesBatchInput && !runningRunner)) && (
