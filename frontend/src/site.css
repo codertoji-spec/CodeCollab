@@ -86,7 +86,14 @@ body { background-color: var(--site-bg); color: var(--site-ink); }
 .print-source { display: none; }
 @media screen {
   /* Keep the editor and first-visit consent controls within one viewport. */
-  #root:has(.editor-room) { display: flex; flex-direction: column; height: 100dvh; }
+  html:has(.editor-room), body:has(.editor-room) { overflow: hidden; min-height: 0; }
+  #root:has(.editor-room) {
+    position: fixed;
+    inset: var(--room-top, 0px) 0 auto;
+    height: var(--room-height, 100dvh);
+    display: flex;
+    flex-direction: column;
+  }
   #site-content:has(.editor-room) { flex: 1; min-height: 0; }
   #site-content .editor-room { height: 100%; container-type: size; }
   .editor-room .pill-nav__panel { max-height: calc(100cqh - 1rem); }

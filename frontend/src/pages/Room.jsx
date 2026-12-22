@@ -79,6 +79,32 @@ export default function Room({ theme }) {
   const { roomId } = useParams()
   const navigate = useNavigate()
   const compact = useCompactLayout()
+
+  // Mobile keyboards can resize and pan the visible area without changing 100dvh.
+  useEffect(() => {
+    const viewport = window.visualViewport
+    if (!viewport) return
+    const root = document.getElementById('root')
+    const reset = () => {
+      root.style.removeProperty('--room-top')
+      root.style.removeProperty('--room-height')
+    }
+    const fit = () => {
+      // Keep native pinch zoom and panning available.
+      if (viewport.scale !== 1) return reset()
+      root.style.setProperty('--room-top', viewport.offsetTop + 'px')
+      root.style.setProperty('--room-height', viewport.height + 'px')
+    }
+    fit()
+    viewport.addEventListener('resize', fit)
+    viewport.addEventListener('scroll', fit)
+    return () => {
+      viewport.removeEventListener('resize', fit)
+      viewport.removeEventListener('scroll', fit)
+      reset()
+    }
+  }, [])
+
   const { user } = useAuth()
 
   const [roomName, setRoomName] = useState('')

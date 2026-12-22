@@ -235,3 +235,38 @@ Every AI agent working on this repository must log each task here, including inv
 - **Work done** — Prepared the backend retry, regression tests and room connection indicators for main.
 - **Verification** — GitHub main matched the tested base. All 90 backend tests passed again and staged whitespace checks passed.
 - **Resume here** — Check live cold-start behavior after deployment.
+
+### 2026-12-22 06:45 UTC — Codex — Diagnose Render failure
+- **Status** — Complete
+- **Picked up from** — Clean main f790896 after the handshake fix. User requested Render log review.
+- **Work done** — Read runner deploy, event and runtime logs. Image push succeeded for 4531076 but deployment timed out after 15 minutes. ec7b189 remains live. No settings or deployments changed.
+- **Verification** — Runner files identical across live, failed and current revisions. Runner and backend returned HTTP 200. Runner logged startup at 12:00:41 PM. Backend dashboard access denied, so deployment of the handshake fix remains unconfirmed.
+- **Resume here** — Check backend revision in its authorized workspace. Runner logs did not identify why the rollout stalled.
+
+### 2026-12-22 06:48 UTC — Codex — Recover Render deployment
+- **Status** — Complete
+- **Picked up from** — main f790896 with local diagnosis. Runner ec7b189 serving after 4531076 timed out.
+- **Work done** — Manually deployed main f790896 on the existing free Render runner with identical runner files. No changes to billing, isolation target, or service configuration.
+- **Verification** — Render marked the deployment live after 71 seconds. Python in the existing QA room passed before and after rollout. Connecting followed by Compiling on interpreted Python confirms the updated backend open event. Stop and immediate rerun succeeded. Health reported 37 languages and connected database. Backend dashboard revision was inaccessible. No forced production outage to test retry.
+- **Resume here** — Observe the next natural cold start for live retry behavior.
+
+### 2026-12-22 20:12 UTC — Codex — Sync after Render recovery
+- **Status** — Complete
+- **Picked up from** — main f790896 with two local Render handoffs. User requested latest GitHub changes.
+- **Work done** — Fast-forwarded main two commits to ef50e7a. Preserved both local Render handoffs.
+- **Verification** — HEAD matches origin/main. No application tests run for this Git sync.
+- **Resume here** — None.
+
+### 2026-12-22 20:13 UTC — Codex — Mobile room viewport
+- **Status** — Complete
+- **Picked up from** — main ef50e7a with local handoffs. Screenshot shows clipped header and bottom gap.
+- **Work done** — Pinned the room layout to the screen, removed room document overflow and followed visual viewport changes during keyboard use. Restored default behavior on unmount and preserved pinch zoom.
+- **Verification** — Reproduced a 20px offset in local Chromium and verified zero clipping at five sizes, including 360×647 and landscape. Simulated keyboard resize and pan, restored height and opened the mobile menu. Frontend build and two server rendering tests passed. Physical Android browser untested.
+- **Resume here** — Local fix pending publication.
+
+### 2026-12-22 20:15 UTC — Codex — Publish mobile viewport fix
+- **Status** — Complete
+- **Picked up from** — main ef50e7a with tested room viewport changes and local handoffs. User requested GitHub and Render deployment.
+- **Work done** — Prepared the frontend-only viewport fix and handoff log for main.
+- **Verification** — Remote matched the tested base. Backend and runner source matched the previous Render deployment. Whitespace check passed.
+- **Resume here** — Verify GitHub, frontend assets and Render deployment after push.
