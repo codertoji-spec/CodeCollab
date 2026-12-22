@@ -12,7 +12,7 @@ export default function Landing() {
   const demo = useRef(null)
   usePageMeta()
   return (
-    <div className="entry">
+    <div className="entry entry-landing">
       <EntryHeader>
         <Link className="entry-guide" to="/help">How it works</Link>
       </EntryHeader>

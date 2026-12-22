@@ -106,9 +106,17 @@
   .entry footer { font-size: .8125rem; min-height: 68px; }
 }
 @media (max-width: 520px) {
-  .entry-home h1 { max-width: 9ch; margin-inline: auto; }
-  .entry .entry-guide, .entry footer span { display: none; }
   .entry footer { flex-wrap: wrap; gap: .5rem; }
+  .entry-home h1 { max-width: 9ch; margin-inline: auto; }
+  .entry:not(.entry-landing) .entry-guide, .entry footer span { display: none; }
+  .entry-landing .entry-bar { gap: .5rem; flex-wrap: wrap; }
+  .entry-landing .entry-bar nav { gap: .75rem; margin-left: auto; }
+  .entry-landing .entry-login { padding-inline: .75rem; }
+}
+@media (max-width: 360px) {
+  .entry-landing .entry-bar { width: calc(100% - 1.5rem); }
+  .entry-landing .entry-brand { font-size: 1.125rem; gap: .25rem; }
+  .entry-landing .entry-bar nav { gap: .5rem; font-size: .8125rem; }
 }
 @media (max-height: 720px) {
   .entry-home { padding-block: 1rem; gap: 1rem; }

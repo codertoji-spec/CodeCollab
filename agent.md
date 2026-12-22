@@ -151,3 +151,59 @@ Every AI agent working on this repository must log each task here, including inv
 - **Work done** — Staged the shared auth layout and login and reset changes for main, excluding unrelated local files.
 - **Verification** — Rechecked five Chrome widths, mocked reset flows, two SEO tests and staged diff. GitHub main matched HEAD.
 - **Resume here** — Verify GitHub push, Render deployment and live reset page.
+
+### 2026-12-20 19:58 UTC — Codex — Production console smoke test
+- **Status** — Blocked
+- **Picked up from** — Clean main at 4531076 after the merge. Production interaction checks outstanding.
+- **Work done** — Checked the production services and opened the dashboard. CodeCollab redirected to sign-in.
+- **Verification** — Remote main matched 4531076. Runner health reported 37 languages and backend health reported a connected database. No authenticated run was possible yet.
+- **Resume here** — After user sign-in, use a fresh test room for console echo, Enter, Shift+Enter, Stop and immediate restart.
+
+### 2026-12-20 20:00 UTC — Codex — Resume live console checks
+- **Status** — Complete
+- **Picked up from** — main 4531076 with local smoke test handoff after user sign-in.
+- **Work done** — Tested C++ in the new Console QA 4531076 production room. Left it saved because removal permanently deletes snapshots. No deployment changes.
+- **Verification** — Nine runs on Web. Enter echoed 3 inline and printed 6 below. Shift+Enter held 4 and 5 for submission together, returning 8 and sum=9. Sequential Enter and Send returned sum=15. EOF took the expected exit 1 path. Stop worked twice at input and once during compilation. Immediate reruns returned 14 and 42. Process cleanup was outside browser visibility.
+- **Resume here** — None for the console test. Production uses the existing runner.
+
+### 2026-12-21 04:34 UTC — Codex — Mumbai A1 capacity retry
+- **Status** — Blocked
+- **Picked up from** — main 4531076 with local console handoffs. Scheduled staging inventory check.
+- **Work done** — Opened Mumbai instance inventory. Oracle redirected to account sign-in. No provisioning or production changes.
+- **Verification** — No configured OCI connection. Inventory, free headroom and capacity remain unverified. Host tests require a staging VM.
+- **Resume here** — Sign in to Oracle in the in-app browser and check inventory first.
+
+### 2026-12-22 04:44 UTC — Codex — Mumbai A1 retry
+- **Status** — Blocked
+- **Picked up from** — main 4531076 with the December 21 local sign-in blocker.
+- **Work done** — Retried the Mumbai inventory page and checked for an authorized OCI connection. No cloud or production changes.
+- **Verification** — Oracle still requests sign-in. Inventory and free limits remain unknown. No launch or host tests attempted.
+- **Resume here** — Existing Oracle sign-in handoff pending. Verify inventory and free allowances after authentication.
+
+### 2026-12-22 06:13 UTC — Codex — Pause Oracle retries
+- **Status** — Complete
+- **Picked up from** — main 4531076 with local handoffs. User requested a break from Oracle after the sign-in blocker.
+- **Work done** — Paused the daily Oracle retry. Render and production configuration stayed unchanged.
+- **Verification** — Scheduler confirmed PAUSED. No code changes or deployment tests needed.
+- **Resume here** — Leave paused until the user requests otherwise.
+
+### 2026-12-22 06:13 UTC — Codex — Pull latest GitHub main
+- **Status** — Complete
+- **Picked up from** — main 4531076 with 35 local handoff lines.
+- **Work done** — Fast-forwarded main six commits to c6db7da and restored local handoffs after incoming entries.
+- **Verification** — HEAD matches origin/main. Verified both sets of log entries. No application tests for this Git sync.
+- **Resume here** — None.
+
+### 2026-12-22 06:19 UTC — Codex — Mobile home navigation
+- **Status** — Complete
+- **Picked up from** — main c6db7da with local handoffs. How it works missing at 367px.
+- **Work done** — Scoped the mobile guide visibility and spacing to the homepage in Landing.jsx and Landing.css.
+- **Verification** — Frontend build passed. Chromium checked nine widths from 320 to 1024px with signed-out and simulated signed-in states. At 367px the link opened Help in both states.
+- **Resume here** — Changes are local, pending push.
+
+### 2026-12-22 06:21 UTC — Codex — Publish mobile home navigation
+- **Status** — Complete
+- **Picked up from** — main c6db7da with tested Landing changes and pending handoff entries.
+- **Work done** — Prepared the homepage fix and accumulated handoff entries for main.
+- **Verification** — Remote main matched the tested base. Whitespace checks passed. The previous entry records the build and browser results.
+- **Resume here** — Confirm the remote commit after push.
