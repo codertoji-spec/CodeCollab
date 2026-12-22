@@ -4,6 +4,10 @@ const pages = new Map([
     title: 'CodeCollab — Real-time Collaborative Code Editor',
     description: 'Pair program online with live cursors and room chat. Write and run code together in 37 languages, including Python, JavaScript and C++, and restore saved versions.',
   }],
+  ['/how-it-works', {
+    title: 'How it works | CodeCollab',
+    description: 'Try an interactive guide to signing in, creating or joining a room, inviting a teammate and running your first Python program in CodeCollab.',
+  }],
   ['/help', {
     title: 'Coding Rooms and Pair Programming Help | CodeCollab',
     description: 'Learn how to create a CodeCollab room, invite editors and viewers, run code with a teammate, restore a snapshot or recover your account.',

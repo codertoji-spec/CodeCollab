@@ -207,3 +207,17 @@ Every AI agent working on this repository must log each task here, including inv
 - **Work done** — Prepared the homepage fix and accumulated handoff entries for main.
 - **Verification** — Remote main matched the tested base. Whitespace checks passed. The previous entry records the build and browser results.
 - **Resume here** — Confirm the remote commit after push.
+
+### 2026-12-22 06:25 UTC — Codex — Interactive How it works page
+- **Status** — Complete
+- **Picked up from** — Clean main at fe0729d. Homepage guide links to Help.
+- **Work done** — Added /how-it-works with five interactive chapters and a local Python arithmetic simulation. Kept /help for search and FAQs. Updated homepage navigation, public routing, metadata and sitemap tests.
+- **Verification** — Production build and two server rendering tests passed. Chromium exercised both account paths, room and role choices, Back and Next, Stop, input validation, Enter and Send, Help and reload at 320, 367, 768 and 1280px. Used a simulated signed-in session at 768px.
+- **Resume here** — Local preview on port 4199. No push or production changes.
+
+### 2026-12-22 06:30 UTC — Codex — Publish interactive guide
+- **Status** — Complete
+- **Picked up from** — main fe0729d with the tested guide and handoff pending.
+- **Work done** — Staged the dedicated guide, routing, navigation and tests for main.
+- **Verification** — Remote matched the tested base. Both server rendering tests and staged whitespace checks passed.
+- **Resume here** — Verify the pushed revision on GitHub.

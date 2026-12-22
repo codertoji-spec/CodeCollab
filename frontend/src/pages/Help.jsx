@@ -13,12 +13,13 @@ const questions = [
 ]
 const pages = [
   ['Home', '/', 'CodeCollab introduction'],
+  ['How it works', '/how-it-works', 'Walk through your first room and run code'],
   ['Sign in', '/login', 'Register or recover your account'],
   ['Dashboard', '/dashboard', 'Create or join a workspace'],
   ['My Rooms', '/my-rooms', 'Open and manage your workspaces'],
   ['Privacy policy', '/privacy', 'Data, cookies and optional analytics'],
 ]
-const colors = { '/': '#29395d', '/login': '#d75231', '/dashboard': '#e6b339', '/my-rooms': '#0c665b', '/privacy': '#a8b9da' }
+const colors = { '/how-it-works': '#854127', '/': '#29395d', '/login': '#d75231', '/dashboard': '#e6b339', '/my-rooms': '#0c665b', '/privacy': '#a8b9da' }
 
 export default function Help() {
   const [params, setParams] = useSearchParams()

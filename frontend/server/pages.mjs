@@ -6,7 +6,7 @@ import react from '@vitejs/plugin-react'
 
 const require = createRequire(import.meta.url)
 const folder = path.resolve('.server')
-const entries = /^\/(?:|help|privacy|login|reset-password|setup-username|auth\/google\/success|dashboard|my-rooms|room\/[^/]+)\/?$/
+const entries = /^\/(?:|how-it-works|help|privacy|login|reset-password|setup-username|auth\/google\/success|dashboard|my-rooms|room\/[^/]+)\/?$/
 
 export default function serverPages() {
   let output

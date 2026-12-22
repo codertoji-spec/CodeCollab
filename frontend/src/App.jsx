@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import SiteShell from './components/SiteShell'
 import WorkspaceLoader from './components/WorkspaceLoader'
 import Help from './pages/Help'
+import HowItWorks from './pages/HowItWorks'
 import { Routes, Route, Navigate, useParams } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import Login from './pages/Login'
@@ -43,6 +44,7 @@ function App() {
 
         <SiteShell>{openCookiePreferences => <Routes>
           <Route path="/help" element={<Help />} />
+          <Route path="/how-it-works" element={<HowItWorks />} />
           <Route path="/" element={<Landing />} />
           <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
           <Route path="/reset-password" element={<PublicRoute><ResetPassword /></PublicRoute>} />

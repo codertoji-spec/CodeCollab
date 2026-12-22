@@ -12,9 +12,9 @@ export default function Landing() {
   const demo = useRef(null)
   usePageMeta()
   return (
-    <div className="entry entry-landing">
+    <div className="entry entry-with-guide">
       <EntryHeader>
-        <Link className="entry-guide" to="/help">How it works</Link>
+        <Link className="entry-guide" to="/how-it-works">How it works</Link>
       </EntryHeader>
       <main className="entry-home" data-main-content tabIndex={-1}>
         <div className="entry-copy">

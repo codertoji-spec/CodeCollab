@@ -18,7 +18,7 @@ function render(route) {
 
 test('static entry and server pages agree with the public sitemap', () => {
   const urls = [...read('sitemap.xml').matchAll(/<loc>(.*?)<\/loc>/g)].map(match => match[1])
-  assert.deepEqual(urls.sort(), ['/', '/help', '/login', '/privacy'].map(route => origin + route))
+  assert.deepEqual(urls.sort(), ['/', '/help', '/how-it-works', '/login', '/privacy'].map(route => origin + route))
   const titles = new Set()
   const descriptions = new Set()
   for (const url of urls) {
@@ -37,7 +37,7 @@ test('static entry and server pages agree with the public sitemap', () => {
       const schema = JSON.parse(html.match(/type="application\/ld\+json">(.+?)<\/script>/)[1])
       assert.equal(schema.url, url)
       assert.equal(schema.name, 'CodeCollab')
-      for (const link of ['/help', '/login', '/privacy']) assert.ok(html.includes('href="' + link + '"'))
+      for (const link of ['/help', '/how-it-works', '/login', '/privacy']) assert.ok(html.includes('href="' + link + '"'))
     }
   }
   assert.equal(titles.size, urls.length)
