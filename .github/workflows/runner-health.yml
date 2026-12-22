@@ -1,0 +1,24 @@
+name: Web Runner health
+
+on:
+  schedule:
+    # Offset from the top of the hour. Render Free sleeps after 15 idle minutes.
+    - cron: '3-58/5 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  health:
+    # Standard hosted runners are free on public repositories.
+    if: github.repository == 'codertoji-spec/CodeCollab' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check production Web Runner and all 37 language registrations
+        run: |
+          curl --fail --silent --show-error --connect-timeout 10 --max-time 80 \
+            --retry 1 --retry-delay 3 --retry-max-time 85 \
+            https://codecollab-cpp-runner-8pty.onrender.com/health |
+            jq -e '.status == "ok" and .runner == "web" and .count == 37 and (.languages | unique | length == 37)'
+        shell: bash
