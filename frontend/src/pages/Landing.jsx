@@ -18,7 +18,7 @@ export default function Landing() {
       </EntryHeader>
       <main className="entry-home" data-main-content tabIndex={-1}>
         <div className="entry-copy">
-          <h1>Pick a language</h1>
+          <h1>Pick a <span>language</span></h1>
           <p className="entry-intro">Write, chat and run code together in multiple languages, right in your browser.</p>
           <Link to={user ? '/dashboard' : '/login'} className="entry-start">
             {user ? 'Open dashboard' : 'Start coding free'} <FiArrowRight />
