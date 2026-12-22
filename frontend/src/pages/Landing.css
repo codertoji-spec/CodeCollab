@@ -5,16 +5,14 @@
   --entry-background: #f4f1e9;
   background: var(--entry-background);
 }
-#root:has(#site-content > .entry > .entry-home) { --entry-background: #fff5da; }
+#root:has(#site-content > .entry:not(.dashboard)) { --entry-background: #fff5da; }
 #site-content:has(> .entry) { display: flex; flex: 1; }
 #root:has(.entry) .cookie-choice {
-  background: #ebe7dd;
-  color: #22221f;
-  border-color: #24221d30;
-}
-#root:has(.entry) .cookie-choice button:hover { color: #932e17; }
-@media (max-width: 520px) {
-  #root:has(.entry) .cookie-choice span { flex-basis: 100%; text-align: center; }
+  --site-bg: #fffbef;
+  --site-ink: #22221f;
+  --site-muted: #514f48;
+  --site-line: #24221d30;
+  --site-accent: #a7351b;
 }
 .entry {
   --accent: #b63c21;

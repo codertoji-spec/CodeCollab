@@ -36,7 +36,9 @@ export default function SiteShell({ children }) {
     target.scrollIntoView()
   }
   useEffect(() => {
-    window.scrollTo(0, 0)
+    const section = pathname === '/privacy' && document.getElementById(window.location.hash.slice(1))
+    if (section) section.scrollIntoView()
+    else window.scrollTo(0, 0)
   }, [pathname])
   useEffect(() => {
     if (choice !== 'allow' || !publicPages.has(pathname)) { lastView.current = null; return }
@@ -60,8 +62,23 @@ export default function SiteShell({ children }) {
   return <>
     <a className="skip-site" href="#site-content" onClick={skipNavigation}>Skip to content</a>
     {(!choice || preferences) && <section className="cookie-choice" aria-label="Cookie preferences">
-      <span>Allow optional analytics to measure public page visits and campaign links?</span>
-      <button ref={declineButton} onClick={() => choose('deny')}>Decline</button><button onClick={() => choose('allow')}>Allow analytics</button>
+      <div className="cookie-message">
+        <svg aria-hidden="true" viewBox="0 0 40 40" width="40" height="40">
+          <path d="M21 3a17 17 0 1 0 16 17 8 8 0 0 1-9-8 8 8 0 0 1-7-9Z"
+            fill="#f6bf69" stroke="#7b3a17" strokeWidth="1.7" strokeLinejoin="round" />
+          <path fill="#643319" d="M12 11h4v4h-4zM9 21h4v4H9zm11-3h4v4h-4zm-2 10h4v4h-4zm10-5h3v3h-3zM27 3h3v3h-3zm7 7h4v4h-4z" />
+        </svg>
+        <div>
+          <strong>Allow optional analytics?</strong>
+          <p>Help us count public page visits and measure campaign traffic.{' '}
+            <a href="/privacy#storage" target="_blank" rel="noreferrer">Privacy details</a>
+          </p>
+        </div>
+      </div>
+      <div className="cookie-actions">
+        <button ref={declineButton} onClick={() => choose('deny')}>Decline</button>
+        <button onClick={() => choose('allow')}>Allow cookies</button>
+      </div>
     </section>}
     <div id="site-content" ref={content} tabIndex={-1}>{children(openPreferences)}</div>
   </>

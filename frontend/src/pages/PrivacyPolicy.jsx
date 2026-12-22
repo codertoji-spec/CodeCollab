@@ -108,7 +108,7 @@ export default function PrivacyPolicy({ openCookiePreferences }) {
                 We use your browser’s local storage for your sign-in token, theme, analytics preference and details of cached chat images. Image files use IndexedDB, a local browser database. A session cookie may also be used for Google sign-in.
               </p>
               <p>
-                <a href="https://vercel.com/docs/analytics/privacy-policy">Vercel Web Analytics</a> measures visits to Home, Help and Privacy only after you choose Allow analytics. The app can include selected campaign tags from those page URLs. Workspace, dashboard and sign-in pages are excluded from these analytics. Your choice applies to this browser and you can change it here.
+                <a href="https://vercel.com/docs/analytics/privacy-policy">Vercel Web Analytics</a> measures visits to Home, Help and Privacy only after you choose Allow cookies. The app can include selected campaign tags from those page URLs. Workspace, dashboard and sign-in pages are excluded from these analytics. Your choice applies to this browser and you can change it here.
               </p>
               <button type="button" onClick={openCookiePreferences}>Cookie preferences</button>
             </PolicySection>

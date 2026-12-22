@@ -27,7 +27,7 @@ async function main() {
     await page.getByRole('button', { name: 'Menu', exact: true }).click()
     assert.match(await page.getByRole('link', { name: 'Contact', exact: true }).getAttribute('href'), /CodeCollab\/issues$/)
     await page.getByRole('button', { name: 'Cookie preferences' }).click()
-    await page.getByRole('button', { name: 'Allow analytics' }).click()
+    await page.getByRole('button', { name: 'Allow cookies' }).click()
     const view = await page.evaluate(() => window.vaq.find(item => item[0] === 'pageview')[1])
     assert.equal(view.path, origin + '/help?utm_source=fixture')
     await page.getByRole('button', { name: 'Use light mode' }).click()
