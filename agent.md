@@ -280,8 +280,50 @@ Every AI agent working on this repository must log each task here, including inv
 - **Resume here** — Local changes ready for publication when requested.
 
 ### 2026-12-22 20:28 UTC — Codex — Publish room exit confirmation
-- **Status** — In progress
+- **Status** — Complete
 - **Picked up from** — main 58907da with tested room exit confirmation and local handoffs. User requested push and Render deployment.
 - **Work done** — Staged only the room exit changes and required handoffs for main.
 - **Verification** — Remote matches the tested base, diff check clean. Browser, build and audit results in the preceding entry. No runner source changes.
-- **Resume here** — Verify GitHub, Vercel production and the existing Free Render runner after push.
+- **Resume here** — None. GitHub main and Render Free live at 5050f08. Vercel production bundle contains the room confirmation. Health checks returned 37 languages and database connected.
+
+### 2026-12-22 20:33 UTC — Codex — Explain runner sleep
+- **Status** — In progress
+- **Picked up from** — main 5050f08 with local deployment log. User asks why the free runner sleeps.
+- **Work done** — Reviewed the backend runner connection path and Render Free sleep rules. No service or code changes.
+- **Verification** — Checked Render documentation and local source. No runtime tests required for this explanation. No individual sleep event diagnosed.
+- **Resume here** — None.
+
+### 2026-12-22 20:34 UTC — Codex — Count Render services
+- **Status** — In progress
+- **Picked up from** — main 5050f08 with local handoffs. User asks how many Render services are in use.
+- **Work done** — Counted CodeCollab production endpoints and checked the signed-in Render project.
+- **Verification** — Dashboard lists one runner. Backend is a second Render hostname confirmed in source and previous production health checks. No service changes or tests required.
+- **Resume here** — None.
+
+### 2026-12-22 20:35 UTC — Codex — Backend sleep behavior
+- **Status** — In progress
+- **Picked up from** — main 5050f08 with local handoffs. User asks why the backend appears awake.
+- **Work done** — Traced backend auth, room socket traffic and six-hour GitHub health schedule. No code or configuration changes.
+- **Verification** — Checked Render Free and Socket.IO documentation. Backend plan and idle history unavailable in this workspace. No runtime tests required.
+- **Resume here** — None.
+
+### 2026-12-22 20:36 UTC — Codex — Identify external keep-alive
+- **Status** — In progress
+- **Picked up from** — main 5050f08 with local handoffs. User recalls an external keep-alive for Render.
+- **Work done** — Checked workflow history, GitHub search and targeted in-app browser history for external monitoring. No changes to services.
+- **Verification** — Only the six-hour workflow confirmed. No connected document search or external monitor identified. No code tests needed.
+- **Resume here** — Ask whether the user remembers a Google Apps Script or monitoring dashboard.
+
+### 2026-12-22 20:38 UTC — Codex — Health monitor clue
+- **Status** — In progress
+- **Picked up from** — main 5050f08 and local handoffs. User remembers “health”.
+- **Work done** — Checked health-related browser history and backend health handler.
+- **Verification** — No relevant history. Confirmed /api/health checks DB on request. No code changed or tests needed.
+- **Resume here** — External service unconfirmed.
+
+### 2026-12-22 20:38 UTC — Codex — Runner health monitoring
+- **Status** — Complete
+- **Picked up from** — main 5050f08 with local handoffs. User requests free runner health check to keep it awake.
+- **Work done** — Added a read-only five-minute scheduled health check for the existing public runner, limited to this public repository. Left backend schedule and service settings unchanged.
+- **Verification** — Parsed YAML and executed the step against production (passed) and a malformed language list (failed as expected). Public main confirmed. No app code changed. No app suites needed.
+- **Resume here** — None. Local Git lacked workflow scope. Connected GitHub app published c8d9da1, verified identical to tested file. Workflow active, manual GitHub run 51164446506 passed. Scheduled timing not guaranteed.
