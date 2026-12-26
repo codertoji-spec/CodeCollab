@@ -1,0 +1,5 @@
+# The key that signs releases, and build output. Never commit the key.
+*.jks
+*.keystore
+*.apk
+*.idsig

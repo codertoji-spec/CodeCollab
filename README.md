@@ -5,7 +5,7 @@
 <h1>CodeCollab</h1>
 
 <p>
-  <b>Real-time collaborative code editor &amp; cloud compiler — right in the browser.</b><br />
+  <b>Real-time collaborative code editor &amp; cloud compiler — in the browser and on Android.</b><br />
   Edit simultaneously with live multi-cursors, chat, inspect version snapshots, and run 60+ languages<br />
   powered by Yjs CRDTs, Monaco Editor, Socket.io, PostgreSQL, and multi-account execution failover.
 </p>
@@ -23,12 +23,14 @@
 
 <p>
   <a href="https://code-collab-woad.vercel.app"><img alt="Open Live Demo" src="https://img.shields.io/badge/Open%20Live%20Demo-7C3AED?style=for-the-badge&logo=vercel&logoColor=white" height="40" /></a>
+  <a href="https://github.com/codertoji-spec/CodeCollab/releases/latest/download/CodeCollab.apk"><img alt="Download for Android" src="https://img.shields.io/badge/Download%20for%20Android-F7C64D?style=for-the-badge&logo=android&logoColor=black" height="40" /></a>
   <a href="https://codecollab-gcgs.onrender.com/api/health"><img alt="Backend Health" src="https://img.shields.io/badge/Backend%20API-46E3B7?style=for-the-badge&logo=render&logoColor=black" height="40" /></a>
   <a href="https://codecollab-gcgs.onrender.com/api/security/pq"><img alt="PQ Security Status" src="https://img.shields.io/badge/PQ%20Suite-Verified-10B981?style=for-the-badge" height="40" /></a>
 </p>
 
 <p>
   <a href="#features">Features</a> ·
+  <a href="#android-app">Android App</a> ·
   <a href="#supported-languages">Supported Languages</a> ·
   <a href="#architecture">Architecture</a> ·
   <a href="#api--socket-events">API &amp; Sockets</a> ·
@@ -103,6 +105,36 @@
 </table>
 
 <br />
+
+<a id="android-app"></a>
+
+## Android App
+
+A native app with the same accounts and rooms as the website, so you can start on a computer and continue on your phone. It's about 0.5 MB and doesn't use a WebView.
+
+<p align="center">
+  <img src="screenshots/android_dashboard.png" alt="Dashboard with a bookshelf, recent rooms and a language picker" width="24%" />
+  <img src="screenshots/android_editor.png" alt="Editor with live cursors and the output panel" width="24%" />
+  <img src="screenshots/android_chat.png" alt="Room chat with a linked line of code" width="24%" />
+  <img src="screenshots/android_light.png" alt="Dashboard in light mode" width="24%" />
+</p>
+
+- **Dashboard** — Your last three rooms, a new room or a room code on one screen. Each room is a book on a shelf that you can tilt, shake and drag.
+- **Editor** — Live cursors, syntax colors, pinch to zoom, undo, and a row of coding keys above the keyboard.
+- **Run code** — 37 languages, with live input and Stop. Drag the output panel to resize it.
+- **Together** — Room chat with files and links to a line of code. Tap a person to jump to where they're working.
+- **History** — Save snapshots, look at older versions and restore them.
+- **Light and dark** — Follows your phone's setting.
+
+**Install:** you need Android 10 or newer.
+
+1. Download [`CodeCollab.apk`](https://github.com/codertoji-spec/CodeCollab/releases/latest/download/CodeCollab.apk) on your phone.
+2. Open the file. If Android asks, allow your browser to install apps.
+3. Sign in with your CodeCollab account or create one. Google sign-in opens your browser for that step.
+
+To update, install the newer APK over the old one. All versions are on the [Releases page](https://github.com/codertoji-spec/CodeCollab/releases). To build it yourself, see [`android/README.md`](android/README.md).
+
+---
 
 <a id="supported-languages"></a>
 
@@ -347,6 +379,7 @@ VITE_SOCKET_URL=http://localhost:5000
 
 ```text
 CodeCollab/
+├── android/                         # Native Android app (Java), its build script and tests
 ├── backend/
 │   ├── sandbox/                     # Scoped future self-hosted Docker execution images (unused)
 │   └── src/
@@ -446,6 +479,7 @@ Cloud hosts like Render frequently block outbound SMTP ports (`25`, `465`, `587`
 | **Frontend** | Vercel | [code-collab-woad.vercel.app](https://code-collab-woad.vercel.app) |
 | **Backend** | Render | [codecollab-gcgs.onrender.com](https://codecollab-gcgs.onrender.com/api/health) |
 | **Web Runner** | Render (current) and rootless Podman (staging) | [Runner deployment guide](isolated-web-runner/README.md) |
+| **Android app** | GitHub Releases | [Latest APK](https://github.com/codertoji-spec/CodeCollab/releases/latest) |
 | **Database** | Supabase | Managed PostgreSQL (connection pooler) |
 
 Apply `backend/src/config/schema.sql` as the schema owner when upgrading a hosted database. It removes direct table grants for the hosted `anon` and `authenticated` roles from CodeCollab's five tables. Configure the Express connection with a dedicated database login and apply `runtime-grants.sql` to grant the `codecollab_app` role its table permissions. The backend needs migration privileges only when applying missing columns to an older schema.

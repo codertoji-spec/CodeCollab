@@ -12,6 +12,7 @@ Use Node.js 22 and npm. Each package has its own lockfile. Run commands from the
 
 - **Backend** — Install with `npm ci --prefix backend`. Run `npm --prefix backend test -- --runInBand` for Express, authentication, rooms and collaboration changes.
 - **Frontend** — Install with `npm ci --prefix frontend`. Run `npm --prefix frontend run build` and exercise changed interactions in the browser.
+- **Android** — Follow [the app guide](android/README.md). `android/signing.jks` signs releases. Keep it out of Git, and never replace it.
 - **Persistence** — Follow `.github/workflows/verify.yml` to load the schema into disposable PostgreSQL on loopback port 45432 before running `node verify/e2e/durability.cjs`. Keep test data out of production.
 - **Web Runner** — Follow [the runner guide](isolated-web-runner/README.md) to build the job image on the target Linux architecture. With the gateway stopped in staging, run `cd isolated-web-runner && node --test test/isolation.test.js` as the service user.
 - **Ad assets** — Run `npm ci --prefix ad` and `cd ad && npx tsc --noEmit`. The render script regenerates the CSV, props and videos. Edit the matrix source before rendering.

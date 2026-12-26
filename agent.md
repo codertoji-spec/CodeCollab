@@ -327,3 +327,10 @@ Every AI agent working on this repository must log each task here, including inv
 - **Work done** — Added a read-only five-minute scheduled health check for the existing public runner, limited to this public repository. Left backend schedule and service settings unchanged.
 - **Verification** — Parsed YAML and executed the step against production (passed) and a malformed language list (failed as expected). Public main confirmed. No app code changed. No app suites needed.
 - **Resume here** — None. Local Git lacked workflow scope. Connected GitHub app published c8d9da1, verified identical to tested file. Workflow active, manual GitHub run 51164446506 passed. Scheduled timing not guaranteed.
+
+### 2026-12-26 21:31 UTC — Claude — Publish the Android app
+- **Status** — Complete
+- **Picked up from** — main at c1252e0. The user asked to push the native Android app, add it to Releases and update the README.
+- **Work done** — Added the app source, build script and tests in `android/`, with pictures in `screenshots/android_*.png`. Updated `README.md` and `AGENTS.md`. Release tag is `android-v2.12`. The signing key is ignored and stays on the user's phone.
+- **Verification** — The app built from `android/` and matched the released APK's contents. All 93 app checks passed on Android's runtime with a pretend server. Live rooms and code runs were not tested on a phone. Backend, frontend, runner, persistence and ad checks were skipped because they did not change.
+- **Resume here** — Native Google sign-in needs a backend endpoint that is written but not committed. Until it is approved and pushed, the app uses the browser for Google.

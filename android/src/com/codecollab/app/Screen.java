@@ -1,0 +1,161 @@
+package com.codecollab.app;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.ContextThemeWrapper;
+import android.view.View;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.Toast;
+
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/** Base for all screens: stored session, background API calls and small dialogs. */
+abstract class Screen extends Activity {
+    static final String SERVER = "https://codecollab-gcgs.onrender.com";
+    static final String SITE_HOST = "code-collab-woad.vercel.app";
+    static final ExecutorService BACKGROUND = Executors.newCachedThreadPool();
+
+    interface Call { JSONObject run(Api api) throws Api.Failure; }
+    interface Done<T> { void run(T value) throws JSONException; }
+
+    final Handler main = new Handler(Looper.getMainLooper());
+
+    SharedPreferences prefs() { return getSharedPreferences("session", MODE_PRIVATE); }
+    String token() { return prefs().getString("token", null); }
+
+    void request(Call call, Done<JSONObject> ok, Done<Api.Failure> failed) {
+        String token = token();
+        BACKGROUND.execute(() -> {
+            JSONObject value = null;
+            Api.Failure failure = null;
+            try {
+                value = call.run(new Api(SERVER, token));
+            } catch (Api.Failure e) {
+                failure = e;
+            }
+            JSONObject result = value;
+            Api.Failure error = failure;
+            main.post(() -> {
+                if (isDestroyed()) return;
+                try {
+                    if (error == null) ok.run(result);
+                    else if (token != null && (error.status == 401 || error.getMessage().equals("Invalid or expired token"))) signOut("Your session expired. Sign in again.");
+                    else failed.run(error);
+                } catch (JSONException e) {
+                    toast("The server sent an unexpected reply. Try again.");
+                }
+            });
+        });
+    }
+
+    void request(Call call, Done<JSONObject> ok) { request(call, ok, e -> toast(e.getMessage())); }
+
+    void signOut(String reason) {
+        prefs().edit().remove("token").remove("rooms").remove("last").remove("recent").remove("me").apply();
+        if (reason != null) toast(reason);
+        startActivity(new Intent(this, AuthActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        finish();
+    }
+
+    void openRoom(String id, String name) {
+        startActivity(new Intent(this, RoomActivity.class).putExtra("id", id).putExtra("name", name));
+    }
+
+    void toast(String text) { Toast.makeText(this, text, Toast.LENGTH_LONG).show(); }
+
+    /** Dialogs share the light or dark look of the sign-in and home screens. */
+    AlertDialog.Builder dialog() { return new AlertDialog.Builder(new ContextThemeWrapper(this, R.style.BookTheme)); }
+
+    void confirm(String title, String message, String action, Runnable run) {
+        dialog().setTitle(title).setMessage(message)
+                .setPositiveButton(action, (d, w) -> run.run()).setNegativeButton("Cancel", null).show();
+    }
+
+    void ask(String title, String value, String hint, int inputType, String action, java.util.function.Consumer<String> run) {
+        EditText field = new EditText(this);
+        field.setHint(hint);
+        field.setInputType(inputType);
+        new Look(this).box(field);
+        field.setText(value);
+        field.setSelection(field.length());
+        dialog().setTitle(title).setView(padded(field))
+                .setPositiveButton(action, (d, w) -> run.accept(field.getText().toString()))
+                .setNegativeButton("Cancel", null).show();
+        field.requestFocus();
+    }
+
+    View padded(View view) {
+        FrameLayout box = new FrameLayout(this);
+        int p = Ui.dp(this, 20);
+        box.setPadding(p, p / 2, p, 0);
+        box.addView(view);
+        return box;
+    }
+
+    void copy(String label, String text) {
+        getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText(label, text));
+        // Android 13 and later show their own confirmation.
+        if (android.os.Build.VERSION.SDK_INT < 33) toast("Copied");
+    }
+
+    void pickLanguage(String current, java.util.function.Consumer<String> picked) {
+        java.util.List<String> keys = Languages.get(this).listed();
+        String[] names = new String[keys.size()];
+        for (int i = 0; i < names.length; i++) names[i] = Languages.get(this).name(keys.get(i));
+        dialog().setTitle("Language")
+                .setSingleChoiceItems(names, keys.indexOf(current), (d, i) -> {
+                    d.dismiss();
+                    picked.accept(keys.get(i));
+                }).setNegativeButton("Cancel", null).show();
+    }
+
+    /** Shows a room's invitation codes. Only its creator can see them. */
+    void showInvitations(String roomId, String roomName) {
+        request(api -> api.get("/rooms/" + roomId + "/invitations"), codes -> {
+            LinearLayout box = Ui.column(this);
+            int p = Ui.dp(this, 20);
+            box.setPadding(p, p / 2, p, 0);
+            addCode(box, roomName, "Can edit", codes.getString("room_code"));
+            addCode(box, roomName, "View only", codes.getString("view_code"));
+            dialog().setTitle("Invite to " + roomName).setView(box)
+                    .setPositiveButton("Done", null)
+                    .setNeutralButton("Replace codes", (d, w) -> confirm("Replace both codes?",
+                            "The old codes will stop working. Existing members keep their access.", "Replace",
+                            () -> request(api -> api.post("/rooms/" + roomId + "/invitations",
+                                    Api.json("expectedViewCode", codes.optString("view_code"))), x -> showInvitations(roomId, roomName))))
+                    .show();
+        }, e -> toast(e.status == 404 ? "Only the room’s creator can see its invitation codes." : e.getMessage()));
+    }
+
+    private void addCode(LinearLayout box, String roomName, String label, String code) {
+        Look look = new Look(this);
+        LinearLayout row = Ui.row(this), words = Ui.column(this);
+        words.addView(look.text(label, 14, Look.REGULAR, R.color.app_muted));
+        android.widget.TextView value = look.text(code, 22, Look.REGULAR, R.color.app_ink);
+        value.setTypeface(android.graphics.Typeface.MONOSPACE);
+        words.addView(value);
+        row.addView(words, Ui.fill());
+        row.addView(codeLink(look, "Copy", () -> copy("Room code", code)));
+        row.addView(codeLink(look, "Share", () -> startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(Intent.EXTRA_TEXT, "Join my CodeCollab room “" + roomName + "” with code " + code + "\nhttps://" + SITE_HOST + "/dashboard"), null))));
+        box.addView(row, Ui.wide(this, 8));
+    }
+
+    private View codeLink(Look look, String label, Runnable action) {
+        android.widget.TextView link = look.link(label, action);
+        link.setPadding(look.dp(10), 0, look.dp(10), 0);
+        return link;
+    }
+}

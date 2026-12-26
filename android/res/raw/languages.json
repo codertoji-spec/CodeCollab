@@ -1,0 +1,326 @@
+{
+ "javascript": {
+  "name": "JavaScript",
+  "listed": true,
+  "web": true,
+  "template": "// Welcome to CodeCollab!\nconsole.log(\"Hello, World!\");\n"
+ },
+ "python": {
+  "name": "Python 3",
+  "listed": true,
+  "web": true,
+  "template": "# Welcome to CodeCollab!\nprint(\"Hello, World!\")\n"
+ },
+ "java": {
+  "name": "Java",
+  "listed": true,
+  "web": true,
+  "template": "public class Solution {\n    public static void main(String[] args) {\n        System.out.println(\"Hello, World!\");\n    }\n}\n"
+ },
+ "cpp": {
+  "name": "C++",
+  "listed": true,
+  "web": true,
+  "template": "#include <iostream>\nusing namespace std;\n\nint main() {\n    cout << \"Hello, World!\" << endl;\n    return 0;\n}\n"
+ },
+ "c": {
+  "name": "C",
+  "listed": true,
+  "web": true,
+  "template": "#include <stdio.h>\n\nint main() {\n    printf(\"Hello, World!\\n\");\n    return 0;\n}\n"
+ },
+ "typescript": {
+  "name": "TypeScript",
+  "listed": true,
+  "web": true,
+  "template": "// Welcome to CodeCollab!\nconsole.log(\"Hello, World!\");\n"
+ },
+ "csharp": {
+  "name": "C#",
+  "listed": true,
+  "web": true,
+  "template": "using System;\n\nclass Program {\n    static void Main() {\n        Console.WriteLine(\"Hello, World!\");\n    }\n}\n"
+ },
+ "go": {
+  "name": "Go",
+  "listed": true,
+  "web": true,
+  "template": "package main\n\nimport \"fmt\"\n\nfunc main() {\n    fmt.Println(\"Hello, World!\")\n}\n"
+ },
+ "rust": {
+  "name": "Rust",
+  "listed": true,
+  "web": true,
+  "template": "fn main() {\n    println!(\"Hello, World!\");\n}\n"
+ },
+ "ruby": {
+  "name": "Ruby",
+  "listed": true,
+  "web": true,
+  "template": "# Welcome to CodeCollab!\nputs \"Hello, World!\"\n"
+ },
+ "php": {
+  "name": "PHP",
+  "listed": true,
+  "web": true,
+  "template": "<?php\n// Welcome to CodeCollab!\necho \"Hello, World!\\n\";\n?>\n"
+ },
+ "bash": {
+  "name": "Bash",
+  "listed": true,
+  "web": true,
+  "template": "#!/bin/bash\n# Welcome to CodeCollab!\necho \"Hello, World!\"\n"
+ },
+ "perl": {
+  "name": "Perl",
+  "listed": true,
+  "web": true,
+  "template": "#!/usr/bin/perl\n# Welcome to CodeCollab!\nprint \"Hello, World!\\n\";\n"
+ },
+ "lua": {
+  "name": "Lua",
+  "listed": true,
+  "web": true,
+  "template": "-- Welcome to CodeCollab!\nprint(\"Hello, World!\")\n"
+ },
+ "r": {
+  "name": "R",
+  "listed": true,
+  "web": true,
+  "template": "# Welcome to CodeCollab!\ncat(\"Hello, World!\\n\")\n"
+ },
+ "coffeescript": {
+  "name": "CoffeeScript",
+  "listed": true,
+  "web": true,
+  "template": "# Welcome to CodeCollab!\nconsole.log \"Hello, World!\"\n"
+ },
+ "tcl": {
+  "name": "Tcl",
+  "listed": true,
+  "web": true,
+  "template": "# Welcome to CodeCollab!\nputs \"Hello, World!\"\n"
+ },
+ "haskell": {
+  "name": "Haskell",
+  "listed": true,
+  "web": true,
+  "template": "-- Welcome to CodeCollab!\nmain :: IO ()\nmain = putStrLn \"Hello, World!\"\n"
+ },
+ "elixir": {
+  "name": "Elixir",
+  "listed": true,
+  "web": true,
+  "template": "# Welcome to CodeCollab!\nIO.puts(\"Hello, World!\")\n"
+ },
+ "erlang": {
+  "name": "Erlang",
+  "listed": true,
+  "web": true,
+  "template": "-module(main).\n-export([start/0]).\n\nstart() ->\n    io:format(\"Hello, World!~n\").\n"
+ },
+ "clojure": {
+  "name": "Clojure",
+  "listed": true,
+  "web": true,
+  "template": "; Welcome to CodeCollab!\n(println \"Hello, World!\")\n"
+ },
+ "ocaml": {
+  "name": "OCaml",
+  "listed": true,
+  "web": true,
+  "template": "(* Welcome to CodeCollab! *)\nprint_endline \"Hello, World!\"\n"
+ },
+ "racket": {
+  "name": "Racket",
+  "listed": true,
+  "web": true,
+  "template": "#lang racket\n; Welcome to CodeCollab!\n(displayln \"Hello, World!\")\n"
+ },
+ "scheme": {
+  "name": "Scheme",
+  "listed": true,
+  "web": true,
+  "template": "; Welcome to CodeCollab!\n(display \"Hello, World!\")\n(newline)\n"
+ },
+ "lisp": {
+  "name": "Lisp",
+  "listed": true,
+  "web": true,
+  "template": "; Welcome to CodeCollab!\n(format t \"Hello, World!~%\")\n"
+ },
+ "nasm": {
+  "name": "Assembly (NASM)",
+  "listed": true,
+  "web": true,
+  "template": "section .data\n    msg db \"Hello, World!\", 10\n    len equ $ - msg\n\nsection .text\n    global _start\n\n_start:\n    mov rax, 1\n    mov rdi, 1\n    mov rsi, msg\n    mov rdx, len\n    syscall\n    mov rax, 60\n    xor rdi, rdi\n    syscall\n"
+ },
+ "objectivec": {
+  "name": "Objective-C",
+  "listed": true,
+  "web": true,
+  "template": "#import <Foundation/Foundation.h>\n\nint main(int argc, const char * argv[]) {\n    @autoreleasepool {\n        NSLog(@\"Hello, World!\");\n    }\n    return 0;\n}\n"
+ },
+ "d": {
+  "name": "D",
+  "listed": true,
+  "web": true,
+  "template": "import std.stdio;\n\nvoid main() {\n    writeln(\"Hello, World!\");\n}\n"
+ },
+ "nim": {
+  "name": "Nim",
+  "listed": true,
+  "web": true,
+  "template": "# Welcome to CodeCollab!\necho \"Hello, World!\"\n"
+ },
+ "ada": {
+  "name": "Ada",
+  "listed": true,
+  "web": true,
+  "template": "with Ada.Text_IO;\n\nprocedure Main is\nbegin\n   Ada.Text_IO.Put_Line(\"Hello, World!\");\nend Main;\n"
+ },
+ "fortran": {
+  "name": "Fortran",
+  "listed": true,
+  "web": true,
+  "template": "program hello\n    implicit none\n    print *, \"Hello, World!\"\nend program hello\n"
+ },
+ "pascal": {
+  "name": "Pascal",
+  "listed": true,
+  "web": true,
+  "template": "program Hello;\nbegin\n    writeln('Hello, World!');\nend.\n"
+ },
+ "cobol": {
+  "name": "COBOL",
+  "listed": true,
+  "web": true,
+  "template": "       IDENTIFICATION DIVISION.\n       PROGRAM-ID. HELLO.\n       PROCEDURE DIVISION.\n           DISPLAY \"Hello, World!\".\n           STOP RUN.\n"
+ },
+ "groovy": {
+  "name": "Groovy",
+  "listed": true,
+  "web": true,
+  "template": "// Welcome to CodeCollab!\nprintln \"Hello, World!\"\n"
+ },
+ "prolog": {
+  "name": "Prolog",
+  "listed": true,
+  "web": true,
+  "template": ":- initialization(main).\nmain :- write('Hello, World!'), nl, halt.\n"
+ },
+ "brainfuck": {
+  "name": "Brainfuck",
+  "listed": true,
+  "web": true,
+  "template": "++++++++[>++++[>++>+++>+++>+<<<<-]>+>+>->>+[<]<-]>>.>---.+++++++..+++.>>.<-.<.+++.------.--------.>>+.>++.\n"
+ },
+ "sql": {
+  "name": "SQL",
+  "listed": true,
+  "web": true,
+  "template": "-- Welcome to CodeCollab!\nSELECT 'Hello, World!' AS greeting;\n"
+ },
+ "kotlin": {
+  "name": "Kotlin",
+  "listed": false,
+  "web": false,
+  "template": "fun main() {\n    println(\"Hello, World!\")\n}\n"
+ },
+ "swift": {
+  "name": "Swift",
+  "listed": false,
+  "web": false,
+  "template": "print(\"Hello, World!\")\n"
+ },
+ "dart": {
+  "name": "Dart",
+  "listed": false,
+  "web": false,
+  "template": "void main() {\n  print(\"Hello, World!\");\n}\n"
+ },
+ "octave": {
+  "name": "Octave",
+  "listed": false,
+  "web": false,
+  "template": "% Welcome to CodeCollab!\ndisp(\"Hello, World!\")\n"
+ },
+ "scala": {
+  "name": "Scala",
+  "listed": false,
+  "web": false,
+  "template": "object Main extends App {\n  println(\"Hello, World!\")\n}\n"
+ },
+ "fsharp": {
+  "name": "Fsharp",
+  "listed": false,
+  "web": false,
+  "template": "// Welcome to CodeCollab!\nprintfn \"Hello, World!\"\n"
+ },
+ "sml": {
+  "name": "Sml",
+  "listed": false,
+  "web": false,
+  "template": "(* Welcome to CodeCollab! *)\nprint \"Hello, World!\\n\";\n"
+ },
+ "zig": {
+  "name": "Zig",
+  "listed": false,
+  "web": false,
+  "template": "const std = @import(\"std\");\n\npub fn main() void {\n    std.debug.print(\"Hello, World!\\n\", .{});\n}\n"
+ },
+ "vb": {
+  "name": "Vb",
+  "listed": false,
+  "web": false,
+  "template": "Module Program\n    Sub Main()\n        Console.WriteLine(\"Hello, World!\")\n    End Sub\nEnd Module\n"
+ },
+ "julia": {
+  "name": "Julia",
+  "listed": false,
+  "web": false,
+  "template": "# Welcome to CodeCollab!\nprintln(\"Hello, World!\")\n"
+ },
+ "crystal": {
+  "name": "Crystal",
+  "listed": false,
+  "web": false,
+  "template": "# Welcome to CodeCollab!\nputs \"Hello, World!\"\n"
+ },
+ "smalltalk": {
+  "name": "Smalltalk",
+  "listed": false,
+  "web": false,
+  "template": "Transcript show: 'Hello, World!'; cr.\n"
+ },
+ "factor": {
+  "name": "Factor",
+  "listed": false,
+  "web": false,
+  "template": "USING: io ;\n\"Hello, World!\" print\n"
+ },
+ "icon": {
+  "name": "Icon",
+  "listed": false,
+  "web": false,
+  "template": "procedure main()\n    write(\"Hello, World!\")\nend\n"
+ },
+ "pike": {
+  "name": "Pike",
+  "listed": false,
+  "web": false,
+  "template": "int main() {\n    write(\"Hello, World!\\n\");\n    return 0;\n}\n"
+ },
+ "lolcode": {
+  "name": "Lolcode",
+  "listed": false,
+  "web": false,
+  "template": "HAI 1.2\n  VISIBLE \"Hello, World!\"\nKTHXBYE\n"
+ },
+ "spidermonkey": {
+  "name": "Spidermonkey",
+  "listed": false,
+  "web": false,
+  "template": "// Welcome to CodeCollab!\nprint(\"Hello, World!\");\n"
+ }
+}

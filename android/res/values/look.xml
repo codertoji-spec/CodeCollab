@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="app_bg">#FFF5DA</color>
+    <color name="app_ink">#22221F</color>
+    <color name="app_muted">#514F48</color>
+    <color name="app_field">#FFFDF7</color>
+    <color name="app_line">#8A8372</color>
+    <color name="app_accent">#A0331B</color>
+    <color name="app_primary">#22221F</color>
+    <color name="app_on_primary">#FFFFFF</color>
+    <color name="app_error_bg">#F9DED2</color>
+    <color name="app_error">#872D16</color>
+    <color name="app_ok_bg">#DCEBE3</color>
+    <color name="app_ok">#125442</color>
+    <color name="code_comment">#6B675A</color>
+    <color name="code_string">#17604B</color>
+    <color name="code_number">#8A4B00</color>
+    <color name="code_keyword">#A0331B</color>
+    <color name="code_call">#2B4C8C</color>
+    <!-- Book covers, in the website's order. -->
+    <array name="covers">
+        <item>#E6B339</item>
+        <item>#29395D</item>
+        <item>#D75231</item>
+        <item>#E5D9BE</item>
+        <item>#232625</item>
+        <item>#A8B9DA</item>
+        <item>#0C665B</item>
+        <item>#E79877</item>
+        <item>#35283C</item>
+    </array>
+    <style name="BookTheme" parent="@android:style/Theme.DeviceDefault.Light.NoActionBar">
+        <item name="android:colorAccent">@color/app_accent</item>
+        <item name="android:windowBackground">@color/app_bg</item>
+        <item name="android:statusBarColor">@color/app_bg</item>
+        <item name="android:navigationBarColor">@color/app_bg</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:alertDialogTheme">@style/BookDialog</item>
+    </style>
+    <style name="BookDialog" parent="@android:style/Theme.DeviceDefault.Light.Dialog.Alert">
+        <item name="android:colorAccent">@color/app_accent</item>
+        <item name="android:colorBackground">@color/app_field</item>
+    </style>
+</resources>
