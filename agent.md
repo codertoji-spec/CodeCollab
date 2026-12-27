@@ -481,3 +481,10 @@ Every AI agent working on this repository must log each task here, including inv
 - **Work done** — Changed only the dark color values in `DesktopDashboard.css` and the matching Monaco theme in `editorThemes.js`. Layout and the light theme are unchanged.
 - **Verification** — Node 22 build with existing Vite warnings, two SEO tests and three runtime audits passed. Checked the loader, room, language menu, output, Dashboard and My Rooms in the browser with a fake server, plus code colors and switching to light. No live account or phone test. Unrelated suites skipped.
 - **Resume here** — The user approved the push to main. Confirm the live site shows the new dark colors.
+
+### 2026-12-27 14:21 UTC — Claude — Remove the editor minimap
+- **Status** — Complete
+- **Picked up from** — Clean main at 0c963a8 matching origin. The user asked to remove the small code preview beside the editor and push.
+- **Work done** — Turned off Monaco's minimap in `Room.jsx` at every screen size. It was already off on phones.
+- **Verification** — Node 22 build with existing Vite warnings, two SEO tests and three runtime audits passed. Checked a room at 1440px with a fake server. Unrelated suites skipped.
+- **Resume here** — None after confirming the live site updated.

@@ -958,7 +958,7 @@ export default function Room() {
                 lineNumbersMinChars: compact ? 2 : 5,
                 fontFamily: 'JetBrains Mono, Fira Code, monospace',
                 fontLigatures: true,
-                minimap: { enabled: !compact },
+                minimap: { enabled: false },
                 scrollBeyondLastLine: false,
                 readOnly: !isEditor,
                 automaticLayout: true,
