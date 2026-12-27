@@ -1,0 +1,43 @@
+.desk-terminal {
+  display: none;
+  font: 600 15px 'JetBrains Mono', monospace;
+  white-space: pre;
+}
+.desk-steam:last-child { opacity: .75 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .desk-art { --run-time: 5.6s }
+  .desk-logo { animation: desk-idle var(--run-time) infinite }
+  .desk-terminal { display: block }
+  .desk-terminal text { transform-box: fill-box }
+  .desk-expression { animation: desk-type var(--run-time) infinite }
+  .desk-print { animation: desk-call var(--run-time) infinite }
+  .desk-result { animation: desk-output var(--run-time) infinite }
+  .desk-steam { animation: desk-rise 1.9s linear infinite }
+  .desk-steam:last-child { animation-duration: 2.4s; animation-delay: -.8s }
+}
+
+/* The wave repeats every 24 SVG units, so it loops without a jump. */
+@keyframes desk-rise {
+  to { transform: translateY(-24px) }
+}
+@keyframes desk-idle {
+  0%, 8%, 96%, 100% { opacity: 1 }
+  14%, 90% { opacity: 0 }
+}
+@keyframes desk-type {
+  0%, 14% { clip-path: inset(0 100% 0 0); animation-timing-function: steps(9) }
+  34%, 100% { clip-path: inset(0); }
+  0%, 83% { opacity: 1 }
+  90%, 100% { opacity: 0 }
+}
+@keyframes desk-call {
+  0%, 38% { clip-path: inset(0 100% 0 0); animation-timing-function: steps(8) }
+  56%, 100% { clip-path: inset(0) }
+  0%, 83% { opacity: 1 }
+  90%, 100% { opacity: 0 }
+}
+@keyframes desk-output {
+  0%, 60%, 90%, 100% { opacity: 0 }
+  64%, 83% { opacity: 1 }
+}

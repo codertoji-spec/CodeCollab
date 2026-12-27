@@ -1,3 +1,63 @@
+import { useId, useState } from 'react'
+import './DeskArt.css'
+
+// Short Python examples sized to fit the illustrated display.
+const operations = [
+  ['+', (a, b) => a + b],
+  ['*', (a, b) => a * b],
+  ['-', (a, b) => a - b],
+  ['%', (a, b) => a % b],
+]
+
+function example(previous) {
+  const a = 5 + Math.floor(Math.random() * 5)
+  const b = 2 + Math.floor(Math.random() * 3)
+  const index = (previous + 1 + Math.floor(Math.random() * (operations.length - 1))) % operations.length
+  const [operator, calculate] = operations[index]
+  return { index, expression: a + ' ' + operator + ' ' + b, result: calculate(a, b) }
+}
+
+function LaptopScreen() {
+  const [code, setCode] = useState(() => example(-1))
+  return <>
+    <path className="desk-logo" d="M206 78l-16 12 11 10m32-22 11 10-16 12m-20 6 18-35"
+      stroke="var(--accent)" strokeWidth="4"
+      onAnimationIteration={() => setCode(previous => example(previous.index))} />
+    <g className="desk-terminal" transform="translate(170 56) skewX(-13)" stroke="none" fill="currentColor">
+      <text className="desk-expression" x="10" y="18" textLength="81" lengthAdjust="spacingAndGlyphs">
+        x = <tspan fill="var(--accent)">{code.expression}</tspan>
+      </text>
+      <text className="desk-print" x="10" y="38" textLength="72" lengthAdjust="spacingAndGlyphs">
+        <tspan fill="var(--accent)">print</tspan>(x)
+      </text>
+      <text className="desk-result" x="10" y="57">
+        <tspan fill="var(--accent)">&gt; </tspan>{code.result}
+      </text>
+    </g>
+  </>
+}
+
+function Steam() {
+  const fade = useId()
+  return <>
+    <defs>
+      <linearGradient id={fade} x1="0" y1="0" x2="0" y2="1">
+        <stop stopColor="white" stopOpacity="0" />
+        <stop offset=".45" stopColor="white" />
+        <stop offset=".85" stopColor="white" />
+        <stop offset="1" stopColor="white" stopOpacity="0" />
+      </linearGradient>
+      <mask id={fade + '-mask'}>
+        <rect x="306" y="32" width="40" height="52" fill={'url(#' + fade + ')'} stroke="none" />
+      </mask>
+    </defs>
+    <g mask={'url(#' + fade + '-mask)'}>
+      <path className="desk-steam" d="M320 36q-6 6 0 12t0 12t0 12t0 12t0 12t0 12" />
+      <path className="desk-steam" d="M334 44q6 6 0 12t0 12t0 12t0 12t0 12t0 12" />
+    </g>
+  </>
+}
+
 export default function DeskArt() {
   return <svg className="desk-art" viewBox="0 0 420 160" fill="none" stroke="currentColor"
     strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -20,14 +80,15 @@ export default function DeskArt() {
     <path fill="var(--blue)" d="M135 130l18-78q1-5 7-5h129q8 0 6 9l-17 74Z" />
     <path fill="var(--paper)" d="M143 130l18-77q1-6 7-6h122q7 0 5 9l-17 74Z" />
     <path d="M155 121l15-65h115l-15 65Z" fill="var(--panel)" />
-    <path d="M206 78l-16 12 11 10m32-22 11 10-16 12m-20 6 18-35" stroke="var(--accent)" strokeWidth="4" />
+    <LaptopScreen />
     <path d="M98 130h187q-2 11-14 11H112q-11 0-14-11Z" fill="var(--paper)" />
     <path d="M111 136h41m11 0h8" />
     {/* Coffee and steam */}
     <path d="M349 98q26-7 18 12-4 10-19 10m-1-6q14 0 14-11h-13" fill="var(--gold)" />
     <path d="M304 91h48l-4 36q-2 10-11 10h-18q-10 0-11-10Z" fill="var(--gold)" />
     <ellipse cx="328" cy="91" rx="24" ry="5" fill="var(--paper)" />
-    <path d="M309 136h42l-5 5h-32Zm11-57c10-12-10-16 1-29m12 28c10-9-7-11 2-21" />
+    <path d="M309 136h42l-5 5h-32Z" />
+    <Steam />
     <g stroke="var(--accent)">
       <path d="M112 24q0 15 13 15-13 0-13 15 0-15-13-15 13 0 13-15Zm244 40q0 10 8 10-8 0-8 10 0-10-8-10 8 0 8-10ZM38 79v12m-6-6h12m223-63v11m-5-6h10M72 63l-7-10m19 6-1-13m-21 27-12-5" />
       <circle cx="143" cy="28" r="2" /><circle cx="384" cy="111" r="2" />
