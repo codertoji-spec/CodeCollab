@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { FiArrowLeft, FiCode } from 'react-icons/fi'
+import DeskArt from '../pages/DeskArt'
+import '../pages/DesktopDashboard.css'
+import './WorkspaceLoader.css'
 
 const STAGES = [
   'Connecting to room…',
@@ -10,6 +14,8 @@ const STAGES = [
 
 export default function WorkspaceLoader({ message }) {
   const [stageIndex, setStageIndex] = useState(0)
+  // Follow the theme chosen on the dashboard.
+  const [light] = useState(() => typeof window !== 'undefined' && localStorage.getItem('cc_desk_theme') === 'light')
 
   useEffect(() => {
     if (message) return undefined
@@ -19,90 +25,23 @@ export default function WorkspaceLoader({ message }) {
     return () => clearInterval(timer)
   }, [message])
 
-  const statusText = message || STAGES[stageIndex]
-
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="h-screen w-full bg-[#0b0b12] flex flex-col items-center justify-center p-6 text-slate-100"
-    >
-      <style>{`
-        @keyframes ccRingSpin {
-          0% { transform: rotate(0deg); }
-          100% { transform: rotate(360deg); }
-        }
-        .cc-ring {
-          transform-box: view-box;
-          transform-origin: 60px 60px;
-          animation: ccRingSpin 3s cubic-bezier(0.65, 0, 0.35, 1) infinite;
-        }
-        .cc-ring-rev {
-          transform-box: view-box;
-          transform-origin: 60px 60px;
-          animation: ccRingSpin 2.4s cubic-bezier(0.65, 0, 0.35, 1) infinite reverse;
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .cc-ring, .cc-ring-rev {
-            animation: none;
-          }
-        }
-      `}</style>
-
-      <svg viewBox="0 0 120 120" className="w-28 h-28 mb-4" fill="none" aria-hidden="true">
-        <circle
-          cx="60"
-          cy="60"
-          r="50"
-          stroke="#facc15"
-          strokeWidth="2.5"
-          strokeLinecap="round"
-          strokeDasharray="180 140"
-          className="cc-ring"
-        />
-        <circle
-          cx="60"
-          cy="60"
-          r="39"
-          stroke="#10b981"
-          strokeWidth="2.5"
-          strokeLinecap="round"
-          strokeDasharray="140 110"
-          className="cc-ring-rev"
-        />
-        <circle
-          cx="60"
-          cy="60"
-          r="28"
-          stroke="#38bdf8"
-          strokeWidth="2.5"
-          strokeLinecap="round"
-          strokeDasharray="95 90"
-          className="cc-ring"
-          style={{ animationDuration: '1.9s' }}
-        />
-        <circle
-          cx="60"
-          cy="60"
-          r="16"
-          stroke="#e2e8f0"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeDasharray="50 60"
-          className="cc-ring-rev"
-          style={{ animationDuration: '1.5s' }}
-        />
-      </svg>
-
-      <div className="text-sm font-semibold text-slate-100">Loading workspace</div>
-      <div className="text-xs font-mono text-slate-400 mt-1 mb-4">{statusText}</div>
-
-      <Link
-        to="/dashboard"
-        className="text-xs text-slate-500 hover:text-slate-200 transition-colors"
-      >
-        ← Back to Dashboard
-      </Link>
+    <div className="desk desk-loading" data-light={light}>
+      {/* The server can't read the saved theme, so its HTML applies it before the app loads. */}
+      {import.meta.env.SSR && <script dangerouslySetInnerHTML={{ __html:
+        "document.currentScript.parentElement.dataset.light = localStorage.getItem('cc_desk_theme') === 'light'" }} />}
+      <header><nav>
+        <Link to="/" className="desk-brand"><FiCode />CodeCollab</Link>
+      </nav></header>
+      <main data-main-content tabIndex={-1}>
+        <DeskArt />
+        <div role="status" aria-live="polite">
+          <h1>Loading <span>workspace</span></h1>
+          <p>{message || STAGES[stageIndex]}</p>
+        </div>
+        <div className="desk-progress" aria-hidden="true" />
+        <Link to="/dashboard" className="desk-back"><FiArrowLeft />Back to Dashboard</Link>
+      </main>
     </div>
   )
 }

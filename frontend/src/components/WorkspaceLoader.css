@@ -1,0 +1,48 @@
+.desk-loading main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding-block: 20px 60px;
+}
+.desk-loading .desk-art { display: block; width: min(460px, 100%, 75vh); margin-bottom: 28px }
+.desk-loading p { font-size: 17px }
+.desk-progress {
+  width: min(240px, 70%);
+  height: 6px;
+  margin: 24px 0 28px;
+  border-radius: 3px;
+  background: var(--line);
+  overflow: hidden;
+}
+.desk-progress::after {
+  content: '';
+  display: block;
+  width: 40%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+.desk .desk-back {
+  min-height: 46px;
+  padding-inline: 22px;
+  border: 1px solid var(--line);
+  border-radius: 26px;
+  background: var(--panel);
+  font-size: 15px;
+  font-weight: 600;
+}
+@media (max-height: 480px) {
+  .desk-loading main { padding-block: 10px }
+  .desk-loading .desk-art { width: min(75vh, 260px); margin-bottom: 8px }
+  .desk-progress { margin-block: 12px }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .desk-progress::after { animation: desk-progress 1.5s ease-in-out infinite }
+}
+@keyframes desk-progress {
+  from { transform: translateX(-100%) }
+  to { transform: translateX(250%) }
+}

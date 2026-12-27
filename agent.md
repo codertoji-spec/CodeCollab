@@ -453,3 +453,10 @@ Every AI agent working on this repository must log each task here, including inv
 - **Work done** — Fast-forwarded main to 8908091 and added the four local handoffs in date order. No application code changed.
 - **Verification** — Confirmed both versions of this log only appended entries, so none were lost. Application checks skipped because only this log changed.
 - **Resume here** — None.
+
+### 2026-12-27 13:58 UTC — Claude — Match the loading screen to the dashboard
+- **Status** — Complete
+- **Picked up from** — Clean main at 241bb30 matching origin. The user asked for the "Loading workspace" screen to match the dashboard and homepage.
+- **Work done** — Rebuilt `WorkspaceLoader.jsx` with the dashboard theme, brand header and DeskArt, plus a progress bar in the new `WorkspaceLoader.css`. It follows the saved dashboard theme. The server HTML sets that theme with a small inline script, because `localStorage` is unavailable during server rendering.
+- **Verification** — Node 22 build passed with existing Vite warnings. Two SEO tests and three runtime audits passed. The built server output rendered `/`, `/dashboard`, `/my-rooms`, `/room/test` and `/login`. Browser checks on the dev server with an API that never answers covered both themes at 1440px, and light at 375px and 740x360, without overflow. Live accounts, a real room join, and unchanged backend, persistence, isolation, Android and ad suites were not tested.
+- **Resume here** — The user approved the push to main. Confirm the live site shows the new loading screen.
