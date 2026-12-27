@@ -96,9 +96,6 @@ body { background-color: var(--site-bg); color: var(--site-ink); }
   }
   #site-content:has(.editor-room) { flex: 1; min-height: 0; }
   #site-content .editor-room { height: 100%; container-type: size; }
-  .editor-room .pill-nav__panel { max-height: calc(100cqh - 1rem); }
-  .editor-room .pill-nav__menu { overflow-y: auto; max-height: calc(100cqh - var(--pn-h) - 2rem); }
-  .editor-room .room-language-list { max-height: min(400px, 100cqh - 5rem); }
   [data-theme="light"] .text-purple-300 { color: #6d28d9; }
 }
 @media screen and (max-width: 767px) {

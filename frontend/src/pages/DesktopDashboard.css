@@ -1,4 +1,4 @@
-.desk {
+.desk, .editor-room {
   --paper: #12182a;
   --panel: #1d263f;
   --ink: #fff5da;
@@ -14,12 +14,14 @@
   color-scheme: dark;
   color: var(--ink);
   background: var(--paper);
+}
+.desk {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
   font: 500 16px/1.45 'Space Grotesk', sans-serif;
 }
-.desk[data-light=true] {
+:is(.desk, .editor-room)[data-light=true] {
   --paper: #fff5da;
   --panel: #fffdf7;
   --ink: #22221f;

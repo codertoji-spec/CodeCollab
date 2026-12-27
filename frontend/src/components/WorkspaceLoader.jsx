@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FiArrowLeft, FiCode } from 'react-icons/fi'
+import useDeskTheme from '../hooks/useDeskTheme'
 import DeskArt from '../pages/DeskArt'
 import '../pages/DesktopDashboard.css'
 import './WorkspaceLoader.css'
@@ -14,8 +15,7 @@ const STAGES = [
 
 export default function WorkspaceLoader({ message }) {
   const [stageIndex, setStageIndex] = useState(0)
-  // Follow the theme chosen on the dashboard.
-  const [light] = useState(() => typeof window !== 'undefined' && localStorage.getItem('cc_desk_theme') === 'light')
+  const [light] = useDeskTheme()
 
   useEffect(() => {
     if (message) return undefined

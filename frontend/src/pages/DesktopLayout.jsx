@@ -4,6 +4,7 @@ import {
   FiArrowRight, FiCode, FiEdit2, FiGrid, FiLogOut, FiMoon, FiMoreHorizontal,
   FiShare2, FiSun, FiTrash2, FiBookOpen, FiHelpCircle
 } from 'react-icons/fi'
+import useDeskTheme from '../hooks/useDeskTheme'
 import { formatUsername } from '../utils/format'
 import { getLangDisplay } from '../utils/languages'
 import { Book } from './LanguageBook'
@@ -71,11 +72,7 @@ export function RoomCard({ room, enter, rename, invite, remove, showTime }) {
 
 export function DesktopLayout({ user, logout, children }) {
   const name = formatUsername(user?.username)
-  const [light, setLight] = useState(() => localStorage.getItem('cc_desk_theme') === 'light')
-  function toggle() {
-    localStorage.setItem('cc_desk_theme', light ? 'dark' : 'light')
-    setLight(!light)
-  }
+  const [light, toggle] = useDeskTheme()
   return <div className="desk" data-light={light}>
     <header><nav>
       <Link to="/" className="desk-brand"><FiCode />CodeCollab</Link>

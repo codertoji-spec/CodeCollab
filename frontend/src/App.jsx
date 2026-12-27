@@ -16,9 +16,9 @@ import PrivacyPolicy from './pages/PrivacyPolicy'
 import NotFound from './pages/NotFound'
 
 const Room = lazy(() => import('./pages/Room'))
-function Workspace({ theme }) {
+function Workspace() {
   const { roomId } = useParams()
-  return <Suspense fallback={<WorkspaceLoader />}><Room key={roomId} theme={theme} /></Suspense>
+  return <Suspense fallback={<WorkspaceLoader />}><Room key={roomId} /></Suspense>
 }
 
 const PrivateRoute = ({ children }) => {
@@ -53,7 +53,7 @@ function App() {
           <Route path="/auth/google/success" element={<GoogleSuccess />} />
           <Route path="/dashboard" element={<PrivateRoute><Dashboard /></PrivateRoute>} />
           <Route path="/my-rooms" element={<PrivateRoute><MyRooms /></PrivateRoute>} />
-          <Route path="/room/:roomId" element={<PrivateRoute><Workspace theme={theme} /></PrivateRoute>} />
+          <Route path="/room/:roomId" element={<PrivateRoute><Workspace /></PrivateRoute>} />
           <Route path="*" element={<NotFound />} />
         </Routes>}</SiteShell>
 

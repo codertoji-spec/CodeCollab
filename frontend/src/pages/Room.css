@@ -1,0 +1,186 @@
+.editor-room {
+  --ok: #7fd6b5;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  font: 500 16px/1.45 'Space Grotesk', sans-serif;
+}
+.editor-room[data-light=true] { --ok: #14623d }
+.editor-room :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+.editor-room .monaco-editor :focus-visible { outline: none }
+
+/* Top bar */
+.room-bar {
+  position: relative;
+  z-index: 50;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 72px;
+  padding: 0 14px;
+}
+.room-back, .room-back span, .room-heading, .room-people, .room-tools, .room-button {
+  display: flex;
+  align-items: center;
+}
+.room-back { gap: 14px; flex: none; min-height: 44px; border-radius: 10px; color: var(--sub); font-size: 21px; transition: color .16s }
+.room-back:hover { color: var(--accent) }
+.room-back span { gap: 8px; color: var(--ink); font-size: 23px; font-weight: 700; letter-spacing: -.055em }
+.room-back span svg { color: var(--accent); font-size: 28px; stroke-width: 2.6 }
+.room-heading { gap: 14px; min-width: 0; flex: 1; padding-left: 16px; border-left: 1px solid var(--line) }
+.room-heading > :first-child { min-width: 0 }
+.room-title { border-radius: 4px; font-size: 20px; font-weight: 600; letter-spacing: -.035em; line-height: 28px }
+.room-tooltip {
+  position: absolute;
+  z-index: 50;
+  inset: calc(100% + 8px) auto auto 0;
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.room-save-warning { display: block; color: var(--accent); font-size: 12px; line-height: 1.3 }
+.room-people { flex: none }
+.room-people span {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-left: -8px;
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+  color: white;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: default;
+  user-select: none;
+}
+.room-people span:first-child { margin-left: 0 }
+.room-people .room-people-more { background: var(--panel); color: var(--sub) }
+
+.room-tools { gap: 8px; flex: none }
+.room-tools-end { margin-left: -8px }
+.room-button, .room-language > span, .room-language .desk-select > button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 15px;
+  border: 1px solid var(--line);
+  border-radius: 21px;
+  background: var(--panel);
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: color .16s, border-color .16s;
+}
+.room-button svg { flex: none; font-size: 17px }
+.room-button:hover:not(:disabled), .room-language button:hover { color: var(--accent); border-color: var(--sub) }
+.room-button[aria-expanded=true] { color: var(--accent); border-color: var(--accent) }
+.room-button.room-primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); font-weight: 700 }
+.room-button.room-primary:hover:not(:disabled) { color: var(--on-primary); border-color: var(--primary); filter: brightness(1.08) }
+.room-button:disabled { opacity: .7; cursor: default }
+.room-run { padding: 0 22px }
+.room-theme { width: 42px; padding: 0 }
+.room-language { min-width: 0 }
+.room-language .md-book { width: 20px; box-shadow: 0 2px 4px #0002 }
+.room-language .desk-select > button { max-width: 210px; width: 100%; padding-left: 12px }
+.room-language .desk-select > button > span { display: flex; align-items: center; gap: 9px; min-width: 0 }
+.room-language .desk-list { max-height: min(400px, 100cqh - 90px) }
+.room-language .desk-list [role=option] { min-width: 240px; scroll-margin-top: 39px }
+
+/* Editor and output */
+.room-main { position: relative; flex: 1; min-height: 0; display: flex; gap: 14px; padding: 0 14px 14px; outline: none }
+.room-work { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px }
+.room-editor, .room-output { border: 1px solid var(--line); border-radius: 20px; background: var(--panel); overflow: hidden }
+.room-editor { flex: 1; min-height: 0 }
+.room-output { position: relative; flex: none; display: flex; flex-direction: column; max-height: 60%; overflow-y: auto }
+.room-resize { flex: none; display: grid; place-items: center; height: 14px; cursor: row-resize; touch-action: none }
+.room-resize span { width: 44px; height: 4px; border-radius: 2px; background: var(--line); transition: background-color .16s }
+.room-resize:hover span { background: var(--accent) }
+.room-output-bar { flex: none; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 0 10px 8px 18px; border-bottom: 1px solid var(--line); font-size: 14px }
+.room-output-bar > div { display: flex; align-items: center; gap: 12px }
+.room-output-bar h2 { font-size: 18px; font-weight: 600; letter-spacing: -.03em }
+.room-output-bar button { min-height: 32px; min-width: 32px; padding: 0 8px; border-radius: 16px; font-weight: 600 }
+.room-output-bar button:hover { color: var(--accent) }
+.room-output-bar .room-stop { padding: 0 16px; border: 1px solid currentColor; color: var(--danger) }
+.room-output-bar .room-stop:hover { color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent) }
+.room-output-close { display: grid; place-items: center; color: var(--sub); font-size: 18px }
+.room-runner { padding: 2px 10px; border: 1px solid var(--line); border-radius: 12px; color: var(--sub); font-size: 12px }
+.room-phase, .room-accent { color: var(--accent) }
+.room-muted { color: var(--sub) }
+.room-ok { color: var(--ok) }
+.room-error { color: var(--danger) }
+.room-console { flex: 1; min-height: 56px; overflow: auto; padding: 12px 18px; font: 13px/1.55 'JetBrains Mono', monospace }
+.room-console textarea { color: var(--ink) }
+.room-console textarea:focus-visible { outline-width: 1px }
+.room-console textarea::placeholder { color: var(--sub); opacity: 1 }
+
+.room-dialog {
+  margin: auto;
+  width: min(400px, calc(100% - 32px));
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--panel);
+  color: var(--ink);
+}
+.room-dialog::backdrop { background: #0009 }
+.room-dialog h2 { font-size: 24px; font-weight: 600; letter-spacing: -.04em }
+.room-dialog p { margin: 6px 0 22px; color: var(--sub); font-weight: 400 }
+.room-dialog > div { display: flex; justify-content: flex-end; gap: 10px }
+.room-dialog .room-button:not(.room-primary) { background: var(--paper) }
+
+/* Scrollbars follow the theme */
+.editor-room * { scrollbar-width: thin; scrollbar-color: var(--line) transparent }
+
+@media (max-width: 1280px) {
+  .room-back span { display: none }
+  .room-tools .room-button > span { display: none }
+  .room-button:has(> span) { width: 42px; padding: 0 }
+}
+@media (max-width: 1000px) {
+  .room-people { display: none }
+  .room-bar { gap: 12px }
+  .room-tools-end { margin-left: -4px }
+}
+@media (max-width: 767px) {
+  .room-bar { min-height: 60px }
+  .room-heading { padding-left: 12px }
+  .room-button, .room-language > span, .room-language .desk-select > button { height: 44px; border-radius: 22px }
+  .room-button:has(> span), .room-theme { width: 44px }
+  .room-main { padding: 0; gap: 0 }
+  .room-work { gap: 0 }
+  .room-editor, .room-output { border-width: 1px 0 0; border-radius: 0 }
+  .room-resize { height: 20px }
+  .room-output-bar { padding: 0 8px 4px 14px }
+  .room-output-bar button { min-width: 40px; min-height: 40px }
+  .room-console { padding-inline: 14px }
+  .room-console textarea { font-size: 16px }
+}
+/* Phones: room name first, then the tools */
+@media (max-width: 600px) {
+  .room-bar { flex-wrap: wrap; gap: 6px 10px; padding: 6px 12px 10px }
+  .room-heading { order: 1; flex: 1 1 0 }
+  .room-tools-end { order: 2; margin: 0 }
+  .room-tools:not(.room-tools-end) { order: 3; width: 100% }
+  .room-language { flex: 1 }
+  .room-language .desk-select > button { max-width: none; justify-content: space-between }
+  .room-language .desk-list { left: 0; right: auto; max-height: min(400px, 100cqh - 130px) }
+  .room-run:disabled { padding: 0 14px }
+  .room-run:disabled svg, .room-output-bar:has(.room-phase) .room-runner { display: none }
+}
+@media (max-width: 380px) {
+  .room-run { padding: 0 16px }
+  .room-run svg { display: none }
+  .room-language .desk-select > button { padding: 0 10px }
+  .room-output-bar > div { gap: 6px }
+}
+@media (prefers-reduced-motion: reduce) {
+  .editor-room * { transition: none !important }
+}

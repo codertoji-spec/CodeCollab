@@ -1,27 +1,35 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { useBeforeUnload, useBlocker, useParams, useNavigate } from 'react-router-dom'
-import { AnimatePresence, motion } from 'motion/react'
+import { useBeforeUnload, useBlocker, useParams, useNavigate, Link } from 'react-router-dom'
 import Editor, { loader } from '@monaco-editor/react'
 import * as monaco from 'monaco-editor'
 import axios from 'axios'
 import { io } from 'socket.io-client'
+import { FiAlertCircle, FiArrowLeft, FiCheck, FiClock, FiCode, FiCopy, FiMessageSquare, FiMoon, FiPlay, FiSun, FiX } from 'react-icons/fi'
 import * as Y from 'yjs'
 import { MonacoBinding } from 'y-monaco'
 import useCompactLayout from '../hooks/useCompactLayout'
+import useDeskTheme from '../hooks/useDeskTheme'
 import { useAuth } from '../context/AuthContext'
 import VersionHistory from '../components/VersionHistory'
 import WorkspaceLoader from '../components/WorkspaceLoader'
-import PillNav from '../components/PillNav'
 import RoomTitle from '../components/RoomTitle'
 import RoomChat from '../components/RoomChat'
 import NotFound from './NotFound'
-import { getLangIcon } from '../utils/icons'
-import { LANGUAGES, LANGUAGE_CONFIG, DEFAULT_CODE, getMonacoLang, getLangDisplay, getLanguagesByCategory, CATEGORIES } from '../utils/languages'
+import DesktopSelect from './DesktopSelect'
+import { Book } from './LanguageBook'
+import { DEFAULT_CODE, getMonacoLang, getLangDisplay, getLanguagesByCategory, CATEGORIES } from '../utils/languages'
 import { completeKemHandshake, encryptBox, decryptBox, encryptJsonBox, decryptJsonBox, toBytes } from '../utils/pqCrypto'
 import usePageMeta from '../hooks/usePageMeta'
 import { attachmentBytes, cacheRoomImage, imageType, readRoomImages, rememberRoomImage } from '../utils/roomImages'
+import { defineEditorThemes } from '../utils/editorThemes'
+import './DesktopDashboard.css'
+import './Room.css'
 
 loader.config({ monaco })
+defineEditorThemes(monaco)
+
+const LANGUAGE_OPTIONS = CATEGORIES.flatMap(group => (getLanguagesByCategory()[group] || [])
+  .map(value => ({ value, label: getLangDisplay(value), language: value, group })))
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
 const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000'
@@ -97,22 +105,23 @@ function RoomExitConfirmation() {
   if (blocker.state !== 'blocked') return null
   return (
     <dialog ref={dialog} aria-labelledby="leave-room-title" onCancel={blocker.reset}
-      className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-dark-500 bg-dark-800 p-5 text-white shadow-glass backdrop:bg-black/60">
-      <h2 id="leave-room-title" className="text-xl font-semibold">Leave this room?</h2>
-      <p className="mt-2 text-sm text-slate-300">You’ll disconnect from the live session.</p>
-      <div className="mt-5 flex justify-end gap-2">
-        <button className="rounded-xl border border-dark-500 px-4 py-3 hover:bg-dark-600" onClick={blocker.reset}>Stay</button>
-        <button className="rounded-xl bg-accent-primary px-4 py-3 font-semibold text-black hover:bg-accent-secondary" onClick={blocker.proceed}>Leave room</button>
+      className="room-dialog">
+      <h2 id="leave-room-title">Leave this room?</h2>
+      <p>You’ll disconnect from the live session.</p>
+      <div>
+        <button className="room-button" onClick={blocker.reset}>Stay</button>
+        <button className="room-button room-primary" onClick={blocker.proceed}>Leave room</button>
       </div>
     </dialog>
   )
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
-export default function Room({ theme }) {
+export default function Room() {
   const { roomId } = useParams()
   const navigate = useNavigate()
   const compact = useCompactLayout()
+  const [light, toggleTheme] = useDeskTheme()
 
   // Mobile keyboards can resize and pan the visible area without changing 100dvh.
   useEffect(() => {
@@ -172,7 +181,6 @@ export default function Room({ theme }) {
   const [saveStatus, setSaveStatus] = useState('')
   const [pqReady, setPqReady] = useState(false)
   const [socketError, setSocketError] = useState(null)
-  const [langDropdownOpen, setLangDropdownOpen] = useState(false)
   const [outputHeight, setOutputHeight] = useState(220)
   const runner = WEB_RUNNER_LANGS.has(language) ? 'web' : 'jdoodle'
   const usesBatchInput = runner === 'jdoodle' || language === 'brainfuck'
@@ -636,16 +644,6 @@ export default function Room({ theme }) {
     }
   }, [roomId, user, updateCursor, removeCursor]) // eslint-disable-line
 
-  useEffect(() => {
-    const handleClickOutside = (e) => {
-      if (!e.target.closest('.lang-select-container')) {
-        setLangDropdownOpen(false)
-      }
-    }
-    window.addEventListener('click', handleClickOutside)
-    return () => window.removeEventListener('click', handleClickOutside)
-  }, [])
-
   // ── Editor mount — bind Yjs ───────────────────────────────────────────────
   const handleEditorMount = useCallback((editor, monaco) => {
     editorRef.current = editor
@@ -764,6 +762,16 @@ export default function Room({ theme }) {
     editor.focus()
   }
 
+  const copyCode = async () => {
+    try {
+      await navigator.clipboard.writeText(getCode())
+      setCopied('Copied')
+    } catch {
+      setCopied('Copy failed')
+    }
+    setTimeout(() => setCopied(''), 1500)
+  }
+
   // ── Run code ──────────────────────────────────────────────────────────────
   const runCode = async () => {
     if (!isEditor || runningRunner) return
@@ -875,10 +883,12 @@ export default function Room({ theme }) {
       return <NotFound title="Workspace Not Found" description={socketError} />
     }
     return (
-      <div className="h-screen bg-dark-900 flex items-center justify-center">
-        <div className="text-center">
-          <p className="text-red-400 text-sm mb-2">{socketError}</p>
-        </div>
+      <div className="desk desk-loading" data-light={light}>
+        <main data-main-content tabIndex={-1}>
+          <h1>Can’t open this <span>room</span></h1>
+          <p role="alert">{socketError}</p>
+          <Link to="/dashboard" className="desk-back mt-6"><FiArrowLeft />Back to Dashboard</Link>
+        </main>
       </div>
     )
   }
@@ -886,141 +896,63 @@ export default function Room({ theme }) {
   if (!roomName) return <WorkspaceLoader />
 
   return (
-    <div className="editor-room h-screen bg-dark-900 flex flex-col overflow-hidden">
+    <div className="editor-room h-screen" data-light={light}>
       <RoomExitConfirmation />
       <pre className="print-source" ref={printSource} />
       {/* ── Top bar ─────────────────────────────────────────────────────── */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:gap-3 sm:px-4 py-2 glass-nav flex-shrink-0 relative z-50">
-        <div className="flex items-center gap-3">
-          <RoomTitle name={roomName} isEditor={isEditor} saveStatus={saveStatus} theme={theme} />
-
-          <div className="h-5 w-px bg-white/10 hidden sm:block" />
-
-          {/* Avatar row */}
-          <div className="hidden sm:flex -space-x-2">
-            {users.slice(0, 6).map((u, i) => {
-              const color = getColorForSocket(u.socketId || `idx-${i}`)
-              return (
-                <div
-                  key={u.socketId || i}
-                  className="w-7 h-7 rounded-full border-2 border-dark-800 flex items-center justify-center text-xs font-bold text-white cursor-default select-none"
-                  style={{ backgroundColor: color }}
-                  title={`${u.username} (${u.role})`}
-                >
-                  {u.role === 'viewer' ? 'V' : u.username?.[0]?.toUpperCase()}
-                </div>
-              )
-            })}
-            {users.length > 6 && (
-              <div className="w-7 h-7 rounded-full border-2 border-dark-800 bg-dark-600 flex items-center justify-center text-xs text-slate-400">
-                +{users.length - 6}
-              </div>
-            )}
+      <header className="room-bar">
+        <button type="button" className="room-back" aria-label="CodeCollab, back to Dashboard" title="Back to Dashboard" onClick={() => navigate('/dashboard')}>
+          <FiArrowLeft /><span><FiCode />CodeCollab</span>
+        </button>
+        <div className="room-heading">
+          <RoomTitle name={roomName} isEditor={isEditor} saveStatus={saveStatus} />
+          <div className="room-people">
+            {users.slice(0, 6).map((u, i) => (
+              <span key={u.socketId || i} title={`${u.username} (${u.role})`}
+                style={{ backgroundColor: getColorForSocket(u.socketId || `idx-${i}`) }}>
+                {u.role === 'viewer' ? 'V' : u.username?.[0]?.toUpperCase()}
+              </span>
+            ))}
+            {users.length > 6 && <span className="room-people-more">+{users.length - 6}</span>}
           </div>
         </div>
-
-        {/* React Bits PillNav + Animated Language Dropdown on Logo Click */}
-        <div className="relative lang-select-container z-50 min-w-0 max-w-full md:flex md:flex-1 md:justify-end">
-          <PillNav
-            collapse={compact ? 'always' : 'auto'}
-            logo={getLangIcon(language)}
-            logoAlt={`Language: ${getLangDisplay(language)}`}
-            logoHref="#language"
-            onLogoClick={(e) => {
-              if (isEditor) {
-                e.stopPropagation()
-                setLangDropdownOpen(o => !o)
-              }
-            }}
-            theme={theme === 'light' ? 'light' : 'dark'}
-            layout="split"
-            itemStyle="pill"
-            hoverEffect="fill"
-            indicator="dot"
-            surface="glass"
-            size={compact ? 'md' : 'sm'}
-            onMenuToggle={open => { if (open) setLangDropdownOpen(false) }}
-            highlightColor="#10b981"
-            defaultActiveIndex={isEditor ? 1 : 0}
-            items={[
-              { label: '← Back', id: 'back' },
-              ...(isEditor ? [{ label: runningRunner ? 'Running…' : '▶ Run', id: 'run' }] : []),
-              { label: copied || 'Copy', id: 'copy' },
-              { label: 'History', id: 'history' },
-              { label: 'Chat', id: 'chat' },
-            ]}
-            onItemClick={async (item) => {
-              if (item.id === 'back') {
-                navigate('/dashboard')
-              } else if (item.id === 'run') {
-                runCode()
-              } else if (item.id === 'copy') {
-                try {
-                  await navigator.clipboard.writeText(getCode())
-                  setCopied('✓ Copied')
-                } catch {
-                  setCopied('Copy failed')
-                }
-                setTimeout(() => setCopied(''), 1500)
-              } else if (item.id === 'history') {
-                setShowHistory(h => !h)
-              } else if (item.id === 'chat') {
-                setChatOpen(c => !c)
-              }
-            }}
-          />
-
-          <AnimatePresence>
-            {langDropdownOpen && isEditor && (
-              <motion.div
-                initial={{ opacity: 0, y: -8, scale: 0.96 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -8, scale: 0.96 }}
-                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-                className="absolute top-full right-0 mt-2 bg-[#1A1625]/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl py-1.5 z-50 min-w-[220px] max-h-[min(400px,65dvh)] room-language-list overflow-y-auto origin-top-right"
-              >
-                {(() => {
-                  const grouped = getLanguagesByCategory()
-                  return CATEGORIES.map(cat => {
-                    const langs = grouped[cat]
-                    if (!langs || langs.length === 0) return null
-                    return (
-                      <div key={cat}>
-                        <div className="px-3 py-1.5 text-[10px] font-semibold text-slate-500 uppercase tracking-wider sticky top-0 bg-[#1A1625]/95 border-b border-white/5">{cat}</div>
-                        {langs.map(l => (
-                          <button type="button"
-                            key={l}
-                            className={`flex w-full items-center gap-2.5 px-3 py-3.5 md:py-2 cursor-pointer transition-colors text-xs ${language === l ? 'bg-emerald-500/20 text-emerald-200 font-medium' : 'text-slate-300 hover:bg-white/5 hover:text-white'}`}
-                            onClick={() => {
-                              handleLanguageChange(l)
-                              setLangDropdownOpen(false)
-                            }}
-                          >
-                            <span className="flex items-center justify-center w-4 h-4">{getLangIcon(l)}</span>
-                            <span>{getLangDisplay(l)}</span>
-                          </button>
-                        ))}
-                      </div>
-                    )
-                  })
-                })()}
-              </motion.div>
-            )}
-          </AnimatePresence>
+        <div className="room-tools">
+          <div className="room-language">
+            {isEditor
+              ? <DesktopSelect label="Language" value={language} onChange={handleLanguageChange} options={LANGUAGE_OPTIONS}
+                  caption={<><Book language={language} /><span className="truncate">{getLangDisplay(language)}</span></>} />
+              : <span><Book language={language} />{getLangDisplay(language)}</span>}
+          </div>
+          <button type="button" className="room-button" aria-label={copied || 'Copy code'} title="Copy code" onClick={copyCode}>
+            {copied === 'Copied' ? <FiCheck /> : copied ? <FiAlertCircle /> : <FiCopy />}<span>{copied || 'Copy'}</span>
+          </button>
+          <button type="button" className="room-button" aria-label="History" title="Version history" aria-expanded={showHistory} onClick={() => setShowHistory(h => !h)}>
+            <FiClock /><span>History</span>
+          </button>
+          {isEditor && <button type="button" className="room-button room-primary room-run" disabled={Boolean(runningRunner)} onClick={runCode}>
+            <FiPlay />{runningRunner ? 'Running…' : 'Run'}
+          </button>}
         </div>
-      </div>
+        <div className="room-tools room-tools-end">
+          <button type="button" className="room-button" aria-label="Chat" title="Room chat" aria-expanded={chatOpen} aria-controls="room-chat" onClick={() => setChatOpen(c => !c)}>
+            <FiMessageSquare /><span>Chat</span>
+          </button>
+          <button type="button" className="room-button room-theme" aria-label={light ? 'Use dark theme' : 'Use light theme'} onClick={toggleTheme}>{light ? <FiMoon /> : <FiSun />}</button>
+        </div>
+        <span role="status" className="sr-only">{copied}</span>
+      </header>
 
       {/* ── Main area ────────────────────────────────────────────────────── */}
-      <div data-main-content tabIndex={-1} role="main" className="relative flex-1 flex overflow-hidden">
+      <div data-main-content tabIndex={-1} role="main" className="room-main">
 
         {/* Editor + output */}
-        <div className="flex-1 flex flex-col overflow-hidden">
-          <div className="flex-1 overflow-hidden">
+        <div className="room-work">
+          <div className="room-editor">
             <Editor
               height="100%"
               language={getMonacoLang(language)}
               onMount={handleEditorMount}
-              theme={theme === 'light' ? 'vs' : 'vs-dark'}
+              theme={light ? 'desk-light' : 'desk-dark'}
               options={{
                 fontSize: compact ? 16 : 14,
                 lineNumbersMinChars: compact ? 2 : 5,
@@ -1044,7 +976,7 @@ export default function Room({ theme }) {
           {(output || (isEditor && usesBatchInput)) && (
             <div
               aria-label="Output console"
-              className="max-h-[60%] overflow-y-auto border-t border-dark-600 bg-dark-800 flex-shrink-0 flex flex-col relative"
+              className="room-output"
               style={{ height: `${outputHeight}px` }}
             >
               <div
@@ -1052,41 +984,35 @@ export default function Room({ theme }) {
                 aria-orientation="horizontal"
                 aria-label="Resize output panel"
                 onPointerDown={(e) => startPanelResize(e, e.currentTarget.parentElement.offsetHeight, setOutputHeight, 110, Math.max(260, Math.floor(window.innerHeight * 0.7)))}
-                className="group h-5 md:h-2 md:-mt-1 w-full cursor-row-resize flex items-center justify-center flex-shrink-0 touch-none"
+                className="room-resize"
               >
-                <span className="w-10 h-0.5 rounded-full bg-dark-500 group-hover:bg-sky-400 transition-colors" />
+                <span />
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-1 px-2 pb-1 md:px-4 md:py-2 border-b border-dark-700 flex-shrink-0">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-medium text-slate-400 uppercase tracking-wide">Output</span>
-                  {output && <span
-                    className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${
-                      output.runner === 'web'
-                        ? 'bg-sky-500/10 border-sky-500/30 text-sky-300'
-                        : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-                    }`}
-                  >
+              <div className="room-output-bar">
+                <div>
+                  <h2>Output</h2>
+                  {output && <span className="room-runner">
                     {output.runner === 'web' ? 'Runner: Web' : 'Runner: JDoodle'}
                   </span>}
                   {interactiveRunning && (
-                    <span className="text-[11px] text-sky-300 animate-pulse">
+                    <span className="room-phase animate-pulse">
                       {phaseLabels[interactivePhase] || 'Running…'}
                     </span>
                   )}
                 </div>
-                <div className="flex items-center gap-3">
+                <div>
                   {interactivePhase === 'running' && (
-                    <button type="button" onClick={handleSendEof} title="End input" className="text-xs text-slate-300 hover:text-white">EOF</button>
+                    <button type="button" onClick={handleSendEof} title="End input">EOF</button>
                   )}
                   {interactiveRunning ? (
                     <button
                       onClick={handleStopRun}
-                      className="text-xs px-2 py-0.5 rounded bg-red-500/20 text-red-300 hover:bg-red-500/30 transition-colors"
+                      className="room-stop"
                     >
                       Stop
                     </button>
                   ) : output && (
-                    <span className={`text-xs ${output.exitCode === 0 ? 'text-accent-green' : 'text-accent-red'}`}>
+                    <span className={output.exitCode === 0 ? 'room-ok' : 'room-error'}>
                       {output.stopped ? 'Stopped' : output.exitCode == null ? 'Exit code unavailable' : `Exit: ${output.exitCode}`}
                     </span>
                   )}
@@ -1096,31 +1022,31 @@ export default function Room({ theme }) {
                       setOutput(null)
                     }}
                     aria-label="Close output panel"
-                    className="text-slate-400 hover:text-slate-200 text-xl w-10 h-10 md:w-auto md:h-auto md:text-sm"
+                    className="room-output-close"
                   >
-                    ×
+                    <FiX />
                   </button>}
                 </div>
               </div>
-              <div ref={consoleRef} className="flex-1 min-h-[3.5rem] overflow-auto px-4 py-3 font-mono text-xs text-slate-200">
+              <div ref={consoleRef} className="room-console">
                 {output && <pre className="whitespace-pre-wrap [overflow-wrap:anywhere]">
-                  {output.compilerMessage && <span className="text-yellow-400">{output.compilerMessage}{'\n'}</span>}
+                  {output.compilerMessage && <span className="room-accent">{output.compilerMessage}{'\n'}</span>}
                   {transcript === undefined ? <>
                     {output.output && <span>{output.output}</span>}
-                    {output.error && <span className="text-red-400">{output.error}</span>}
+                    {output.error && <span className="room-error">{output.error}</span>}
                   </> : transcript.slice(0, promptStart)}
                   {interactiveRunning && ['connecting', 'retrying'].includes(interactivePhase) && (
-                    <span role="status" className="text-slate-400">
+                    <span role="status" className="room-muted">
                       {interactivePhase === 'retrying'
                         ? 'Trying to reconnect. Your code hasn’t started yet.'
                         : 'Connecting to the Web Runner. Startup can take about a minute.'}
                     </span>
                   )}
-                  {!output.compilerMessage && !output.output && !output.error && !transcript && !interactiveRunning && <span className="text-slate-500">(no output)</span>}
+                  {!output.compilerMessage && !output.output && !output.error && !transcript && !interactiveRunning && <span className="room-muted">(no output)</span>}
                 </pre>}
                 {isEditor && (interactivePhase === 'running' || (usesBatchInput && !runningRunner)) && (
                   <form onSubmit={handleSendRuntimeInput} className={`flex items-start ${consolePrompt ? '' : 'gap-2'}`}>
-                    <span aria-hidden={!consolePrompt} className={consolePrompt ? 'max-w-[60%] whitespace-pre-wrap [overflow-wrap:anywhere]' : 'text-sky-400'}>{consolePrompt || '>'}</span>
+                    <span aria-hidden={!consolePrompt} className={consolePrompt ? 'max-w-[60%] whitespace-pre-wrap [overflow-wrap:anywhere]' : 'room-accent'}>{consolePrompt || '>'}</span>
                     <textarea
                       ref={runtimeInputRef}
                       aria-label="Console input"
@@ -1131,9 +1057,9 @@ export default function Room({ theme }) {
                       maxLength={9999}
                       rows={Math.min(5, (interactiveRunning ? runtimeInput : stdin).split('\n').length)}
                       placeholder={interactiveRunning ? 'Enter to send · Shift+Enter for a new line' : 'Enter to run · Shift+Enter for a new line'}
-                      className="min-w-0 flex-1 text-base md:text-xs resize-none bg-transparent text-slate-100 placeholder-slate-400 focus-visible:outline focus-visible:outline-1 focus-visible:outline-sky-400"
+                      className="min-w-0 flex-1 resize-none bg-transparent"
                     />
-                    <button type="submit" className="ml-2 text-sky-300 hover:text-white">{interactiveRunning ? 'Send' : 'Run'}</button>
+                    <button type="submit" className="ml-2 room-accent">{interactiveRunning ? 'Send' : 'Run'}</button>
                   </form>
                 )}
               </div>
