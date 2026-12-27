@@ -8,6 +8,9 @@
 }
 .room-library .desk-title a:hover { color: var(--on-primary); filter: brightness(1.08); text-decoration: none }
 .library-tools { display: flex; gap: 14px; margin-top: 26px }
+.room-library [aria-hidden=true] .library-tools > * { background: var(--panel); border-radius: 14px; height: 50px; min-width: 0 }
+.room-library [aria-hidden=true] .library-tools span { flex-basis: 162px }
+.room-library [aria-hidden=true] .library-count span { width: 70px; height: 22px; border-radius: 6px; background: var(--line) }
 .library-tools label { position: relative }
 .library-tools label:first-child { flex: 1; min-width: 0 }
 .library-tools label svg { position: absolute; top: 50%; transform: translateY(-50%); right: 16px; pointer-events: none; color: var(--sub) }

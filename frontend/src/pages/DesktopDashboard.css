@@ -1,4 +1,4 @@
-.desk, .editor-room {
+.desk, .editor-room, .share-dialog {
   --paper: #121212;
   --panel: #1e1e1e;
   --ink: #f3f1ec;
@@ -21,7 +21,7 @@
   flex-direction: column;
   font: 500 16px/1.45 'Space Grotesk', sans-serif;
 }
-:is(.desk, .editor-room)[data-light=true] {
+:is(.desk, .editor-room, .share-dialog)[data-light=true] {
   --paper: #fff5da;
   --panel: #fffdf7;
   --ink: #22221f;
@@ -89,6 +89,23 @@
 .desk-room { margin-top: 12px; padding-right: 18px; transition: border-color .16s }
 .desk-recent article:nth-of-type(5) { display: none }
 .desk-room:hover { border-color: var(--sub) }
+.room-placeholder { pointer-events: none }
+.room-placeholder .desk-open { display: flex; align-items: center; gap: 9px }
+.room-placeholder .md-book, .room-dot, .room-lines::before, .room-lines::after {
+  background: var(--line);
+  border-radius: 6px;
+}
+.room-placeholder .md-book { box-shadow: inset 5px 0 #0001 }
+.room-placeholder .md-book::before, .room-placeholder .md-book::after { content: none }
+.room-dot { width: 28px; height: 28px; border-radius: 50% }
+.room-lines { flex: 1 }
+.room-lines::before, .room-lines::after { content: ''; display: block; height: 16px; width: min(55%, 200px) }
+.room-placeholder:nth-child(even) .room-lines::before { width: min(72%, 250px) }
+.room-lines::after { width: min(80%, 160px); height: 11px; margin-top: 11px }
+@media (prefers-reduced-motion: no-preference) {
+  .room-placeholder .desk-open { animation: room-pulse 1s ease-in-out infinite alternate }
+}
+@keyframes room-pulse { to { opacity: .5 } }
 .desk-menu { overflow-y: auto; overscroll-behavior: contain }
 .desk-menu[data-up=true] { top: auto; bottom: calc(100% + 5px) }
 .desk-open { min-width: 0; flex: 1; min-height: clamp(84px, 11vh, 106px); padding: 10px 12px 10px 22px; text-align: left; border-radius: 20px }

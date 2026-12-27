@@ -2,7 +2,7 @@ import DesktopSelect from './DesktopSelect'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FiBookOpen, FiPlus, FiSearch } from 'react-icons/fi'
-import { DesktopLayout, RoomCard } from './DesktopLayout'
+import { DesktopLayout, RoomCard, RoomSkeletons } from './DesktopLayout'
 import { getLangDisplay } from '../utils/languages'
 import './DesktopRooms.css'
 
@@ -30,7 +30,7 @@ export default function DesktopRooms({ user, logout, rooms, loading, failed, ret
         <h1>My <span>rooms</span></h1>
         <Link to="/dashboard"><FiPlus size={20} />New room</Link>
       </div>
-      {loading ? <p role="status">Loading rooms…</p> :
+      {loading ? <RoomSkeletons library /> :
         failed ? <p role="alert">Couldn’t load your rooms. <button onClick={retry}>Try again</button></p> :
         !rooms.length ? <div className="desk-empty">
           <FiBookOpen size={40} /><h3>No rooms yet</h3>

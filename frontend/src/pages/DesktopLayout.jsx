@@ -49,6 +49,27 @@ function Options({ label, icon, children }) {
   </div>
 }
 
+export function RoomSkeletons({ library = false }) {
+  return <div role="status">
+    <span className="sr-only">Loading rooms…</span>
+    {library && <div aria-hidden="true">
+      <div className="library-tools"><label /><span /><span /></div>
+      <div className="library-count"><span /></div>
+    </div>}
+    <div className={library ? 'library-grid' : undefined} aria-hidden="true">
+      {Array.from({ length: library ? 6 : 5 }, (_, i) =>
+        <article key={i} className="desk-room room-placeholder">
+          <div className="desk-open">
+            <span className="md-book" />
+            <span className="room-lines" />
+            <span className="room-dot" />
+          </div>
+        </article>
+      )}
+    </div>
+  </div>
+}
+
 export function RoomCard({ room, enter, rename, invite, remove, showTime }) {
   const date = new Date(room.created_at)
   return <article className="desk-room">

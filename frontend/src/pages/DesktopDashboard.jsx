@@ -2,7 +2,7 @@ import { useRef } from 'react'
 import DesktopSelect from './DesktopSelect'
 import { Link } from 'react-router-dom'
 import { FiArrowRight, FiCheck, FiChevronLeft, FiChevronRight, FiLogIn, FiPlus, FiBookOpen } from 'react-icons/fi'
-import { DesktopLayout, RoomCard } from './DesktopLayout'
+import { DesktopLayout, RoomCard, RoomSkeletons } from './DesktopLayout'
 import { formatUsername } from '../utils/format'
 import { LANGUAGES, getLangDisplay, getLanguagesByCategory } from '../utils/languages'
 import { Book } from './LanguageBook'
@@ -14,7 +14,7 @@ function RoomList({ rooms, listStatus, retry, enter, rename, invite, remove }) {
       <h2>Recent rooms</h2>
       <Link to="/my-rooms">View all <FiArrowRight /></Link>
     </div>
-    {listStatus === 'loading' ? <p role="status">Loading rooms…</p> :
+    {listStatus === 'loading' ? <RoomSkeletons /> :
       listStatus === 'error' ? <p role="alert">Couldn’t load rooms. <button onClick={retry}>Try again</button></p> :
       !rooms.length ? <div className="desk-empty">
         <FiBookOpen size={36} /><h3>No rooms yet</h3>
