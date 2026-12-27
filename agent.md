@@ -328,9 +328,23 @@ Every AI agent working on this repository must log each task here, including inv
 - **Verification** — Parsed YAML and executed the step against production (passed) and a malformed language list (failed as expected). Public main confirmed. No app code changed. No app suites needed.
 - **Resume here** — None. Local Git lacked workflow scope. Connected GitHub app published c8d9da1, verified identical to tested file. Workflow active, manual GitHub run 51164446506 passed. Scheduled timing not guaranteed.
 
+### 2026-12-26 18:05 UTC — Claude — Google sign-in for the Android app
+- **Status** — Paused
+- **Picked up from** — Clean main at c1252e0. User wants the Android app, kept outside this repository, to use the system Google account picker instead of a browser.
+- **Work done** — Added `POST /api/auth/google/token`, which verifies a Google ID token and returns a session. Moved account lookup and creation from `passport.js` into `services/googleIdentity.js` so both flows share the same rules.
+- **Verification** — All 103 backend tests passed in a scratch copy, including new tests that reject forged, expired and wrong-audience tokens. Backend runtime audit clean. Frontend, runner, persistence and ad checks skipped because they did not change. Not tested with a real Google token.
+- **Resume here** — Changes are uncommitted. The user must create an Android OAuth client in the same Google Cloud project and approve the push. Then test the account picker on a phone.
+
 ### 2026-12-26 21:31 UTC — Claude — Publish the Android app
 - **Status** — Complete
 - **Picked up from** — main at c1252e0. The user asked to push the native Android app, add it to Releases and update the README.
 - **Work done** — Added the app source, build script and tests in `android/`, with pictures in `screenshots/android_*.png`. Updated `README.md` and `AGENTS.md`. Release tag is `android-v2.12`. The signing key is ignored and stays on the user's phone.
 - **Verification** — The app built from `android/` and matched the released APK's contents. All 93 app checks passed on Android's runtime with a pretend server. Live rooms and code runs were not tested on a phone. Backend, frontend, runner, persistence and ad checks were skipped because they did not change.
 - **Resume here** — Native Google sign-in needs a backend endpoint that is written but not committed. Until it is approved and pushed, the app uses the browser for Google.
+
+### 2026-12-27 06:58 UTC — Claude — Publish Google sign-in for the Android app
+- **Status** — Complete
+- **Picked up from** — main at 528209f with the uncommitted work from the 2026-12-26 18:05 entry. The user created the Android OAuth client and approved the push, knowing the live server may update from main.
+- **Work done** — Published the `POST /api/auth/google/token` endpoint, its shared account service, tests and README row. No environment settings changed.
+- **Verification** — All 103 backend tests passed on Node 22 and the backend runtime audit is clean. Before the push, the live server's Google client ID matched the one in the app. Other suites skipped because they did not change.
+- **Resume here** — Confirm the endpoint is live, then sign in with a real Google account on a phone. If the deployment misbehaves, revert this commit.

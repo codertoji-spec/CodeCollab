@@ -3,6 +3,7 @@ const jwt = require('jsonwebtoken');
 const pool = require('../config/db');
 const axios = require('axios');
 const pqCrypto = require('../services/pqCrypto');
+const { verifyGoogleIdToken, findOrCreateGoogleUser } = require('../services/googleIdentity');
 
 const { invalidateUserTokens } = require('../middleware/auth');
 
@@ -205,6 +206,25 @@ const googleCallback = (req, res) => {
   res.redirect(`${process.env.CLIENT_URL}/auth/google/success#token=${token}${isNew}`);
 };
 
+/** Android sign-in: exchanges a Google ID token for a CodeCollab session. */
+const googleToken = async (req, res) => {
+  try {
+    const profile = await verifyGoogleIdToken(req.body?.idToken);
+    if (!profile) return res.status(401).json({ error: 'Google sign-in could not be verified. Try again.' });
+    const { user, reason } = await findOrCreateGoogleUser(profile);
+    if (reason === 'claimed') return res.status(409).json({ error: 'This email already has a password account. Sign in with your password.' });
+    if (!user) return res.status(403).json({ error: 'This account is not verified.' });
+    res.json({
+      token: generateToken(user.id, user.token_version || 1),
+      user: publicProfile(user),
+      isNew: user.isNewGoogleUser === true,
+    });
+  } catch (err) {
+    console.error('Google token sign-in error:', err.message);
+    res.status(500).json({ error: 'Server error' });
+  }
+};
+
 const setUsername = async (req, res) => {
   const { username } = req.body;
   if (!username) {
@@ -313,4 +333,4 @@ const resetPassword = async (req, res) => {
   }
 };
 
-module.exports = { register, login, verifyOtp, resendOtp, getMe, googleCallback, setUsername, forgotPassword, resetPassword };
+module.exports = { register, login, verifyOtp, resendOtp, getMe, googleCallback, googleToken, setUsername, forgotPassword, resetPassword };

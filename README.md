@@ -202,6 +202,7 @@ flowchart LR
 | **Auth** | `POST /api/auth/verify-otp` · `POST /api/auth/resend-otp` | Public | Verify email OTP or resend verification code |
 | **Auth** | `POST /api/auth/login` | Public | Email/password sign-in returning JWT |
 | **Auth** | `GET /api/auth/google` · `GET /api/auth/google/callback` | Public | Google OAuth 2.0 flow |
+| **Auth** | `POST /api/auth/google/token` | Public | Exchanges a Google ID token from the Android app for a session |
 | **Auth** | `POST /api/auth/set-username` · `GET /api/auth/me` | JWT | Complete OAuth onboarding and fetch current user |
 | **Auth** | `POST /api/auth/forgot-password` · `POST /api/auth/reset-password` | Public | Request/complete single-use JWT password reset |
 | **Rooms** | `POST /api/rooms/create` · `POST /api/rooms/join` | JWT | Create room or join as `editor`/`viewer` via code |

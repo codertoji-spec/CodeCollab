@@ -1,9 +1,9 @@
-const { randomBytes } = require('node:crypto');
 const passport = require('passport');
 const LocalStrategy = require('passport-local').Strategy;
 const GoogleStrategy = require('passport-google-oauth20').Strategy;
 const pqCrypto = require('../services/pqCrypto');
 const pool = require('./db');
+const { findOrCreateGoogleUser } = require('../services/googleIdentity');
 
 passport.use(new LocalStrategy(
   { usernameField: 'email' },
@@ -34,21 +34,10 @@ if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_ID !== 'your_googl
       try {
         const address = profile.emails?.find(entry => entry.verified === true && entry.value);
         if (!address || !profile.id) return done(null, false);
-        const email = address.value;
-        const avatarUrl = profile.photos?.[0]?.value;
-        const existing = await pool.query('SELECT * FROM users WHERE google_id = $1', [profile.id]);
-        if (existing.rows[0]) return done(null, existing.rows[0].is_verified === true && existing.rows[0]);
-        // A matching address alone does not authorize linking a second credential.
-        const claimed = await pool.query('SELECT id FROM users WHERE email = $1', [email]);
-        if (claimed.rowCount) return done(null, false);
-        const username = profile.displayName.replace(/\s+/g, '_').toLowerCase() + '_' + randomBytes(2).toString('hex');
-        const newUser = await pool.query(
-          'INSERT INTO users (username, email, google_id, avatar_url, is_verified) VALUES ($1, $2, $3, $4, true) RETURNING *',
-          [username, email, profile.id, avatarUrl]
-        );
-        const user = newUser.rows[0];
-        user.isNewGoogleUser = true;
-        return done(null, user);
+        const { user } = await findOrCreateGoogleUser({
+          googleId: profile.id, email: address.value, displayName: profile.displayName, avatarUrl: profile.photos?.[0]?.value,
+        });
+        return done(null, user || false);
       } catch (err) {
         return done(err);
       }
