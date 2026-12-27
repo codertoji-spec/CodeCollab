@@ -112,13 +112,19 @@ abstract class Screen extends Activity {
 
     void pickLanguage(String current, java.util.function.Consumer<String> picked) {
         java.util.List<String> keys = Languages.get(this).listed();
-        String[] names = new String[keys.size()];
-        for (int i = 0; i < names.length; i++) names[i] = Languages.get(this).name(keys.get(i));
-        dialog().setTitle("Language")
-                .setSingleChoiceItems(names, keys.indexOf(current), (d, i) -> {
+        Look look = new Look(this);
+        android.widget.TextView title = look.heading("Language", 22);
+        title.setPadding(look.dp(24), look.dp(20), look.dp(24), look.dp(12));
+        int now = keys.indexOf(current);
+        AlertDialog box = dialog().setCustomTitle(title)
+                .setSingleChoiceItems(new LanguageList(look, keys, current), now, (d, i) -> {
                     d.dismiss();
                     picked.accept(keys.get(i));
-                }).setNegativeButton("Cancel", null).show();
+                }).setNegativeButton("Cancel", null).create();
+        box.getListView().setDivider(null);
+        box.show();
+        // Opens at the current language, with a few others above it.
+        box.getListView().setSelectionFromTop(now, look.dp(130));
     }
 
     /** Shows a room's invitation codes. Only its creator can see them. */

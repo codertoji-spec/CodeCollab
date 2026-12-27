@@ -10,7 +10,7 @@ mkdir -p "$OUT"/{gen,classes,dex}
 
 aapt2 compile --dir res -o "$OUT/res.zip"
 aapt2 link -I "$TOOLS/android.jar" --manifest AndroidManifest.xml \
-  --min-sdk-version 29 --target-sdk-version 34 --version-code 15 --version-name 2.13 \
+  --min-sdk-version 29 --target-sdk-version 34 --version-code 16 --version-name 2.14 \
   --java "$OUT/gen" -o "$OUT/app.apk" "$OUT/res.zip"
 
 CP=$(printf '%s:' libs/*.jar)
