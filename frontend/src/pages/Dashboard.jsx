@@ -4,7 +4,7 @@ import { useNavigate, Link } from 'react-router-dom'
 import axios from 'axios'
 import { useAuth } from '../context/AuthContext'
 import useCompactLayout from '../hooks/useCompactLayout'
-import LiquidEther from '../components/LiquidEther'
+import DesktopDashboard from './DesktopDashboard'
 import WarpText from '../components/WarpText'
 import ShinyText from '../components/ShinyText'
 import Carousel from '../components/Carousel'
@@ -47,11 +47,19 @@ export default function Dashboard() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
+  const [listStatus, setListStatus] = useState('loading')
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
-    axios.get(`${API}/rooms/list`, authHeader())
-      .then(r => setRooms(r.data.rooms))
-      .catch(() => {})
-  }, [])
+    const controller = new AbortController()
+    setListStatus('loading')
+    axios.get(`${API}/rooms/list`, { ...authHeader(), signal: controller.signal })
+      .then(r => {
+        setRooms(r.data.rooms)
+        setListStatus('ready')
+      })
+      .catch(() => { if (!controller.signal.aborted) setListStatus('error') })
+    return () => controller.abort()
+  }, [attempt])
 
   const handleCreate = async (e) => {
     e.preventDefault()
@@ -145,23 +153,17 @@ export default function Dashboard() {
   }, [])
 
   return (
-    <div className="min-h-screen flex flex-col relative overflow-hidden bg-black text-slate-100">
-      
-      {/* Background LiquidEther */}
-      <div className="absolute inset-0 z-0 opacity-80 pointer-events-auto">
-        {!compact && <LiquidEther
-          colors={['#1e1b4b', '#4c1d95', '#3b0764']}
-          mouseForce={25}
-          cursorSize={150}
-          isViscous={true}
-          viscous={20}
-          autoDemo={true}
-          autoSpeed={0.4}
-          resolution={0.5}
-        />}
-      </div>
-
-      {/* Foreground Content */}
+    <div className={compact ? 'min-h-screen flex flex-col relative overflow-hidden bg-black text-slate-100' : 'text-slate-100'}>
+      {!compact ? (
+      <DesktopDashboard user={user} logout={logout} rooms={rooms} listStatus={listStatus}
+        retry={() => setAttempt(n => n + 1)} enter={enterRoom} invite={setShareModal}
+        rename={openRenameModal} remove={handleDeleteRoom}
+        form={createForm} setForm={setCreateForm} code={joinCode} setCode={setJoinCode}
+        loading={loading} error={error} tab={tab}
+        changeTab={value => { setTab(value); setError('') }}
+        create={e => { setTab('create'); handleCreate(e) }}
+        join={e => { setTab('join'); handleJoin(e) }} />
+      ) : (
       <div className="relative z-10 flex flex-col h-full flex-1 pointer-events-none">
         
         {/* Navbar */}
@@ -492,6 +494,8 @@ export default function Dashboard() {
           </footer>
         </div>
       </div>
+
+      )}
 
       {shareModal && <RoomInvitations key={shareModal.id} room={shareModal}
         onClose={() => setShareModal(null)} onEnter={enterRoom}

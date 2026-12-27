@@ -355,3 +355,17 @@ Every AI agent working on this repository must log each task here, including inv
 - **Work done** — Added three swipeable pages shown before the first sign-in (`WelcomeView.java`, `WelcomeArt.java`), opened from `AuthActivity`. Links into the app skip them, and signing in or leaving them marks them as seen. Added `test/WelcomeTest.java`. Raised the version to 2.13 (15) and built `CodeCollab.apk` with the release key.
 - **Verification** — All 110 app checks passed on Android's runtime, 17 of them new. Pictures checked in dark, light and large text. Not tried on a phone screen by hand. Backend, frontend, runner, persistence and ad checks skipped because they did not change.
 - **Resume here** — The user approved the push and the `android-v2.13` release. Try the pages on a phone.
+
+### 2026-12-27 13:01 UTC — Codex — Desktop dashboard inspired by Android
+- **Status** — Complete
+- **Picked up from** — main d5424c5 with mobile Dashboard changes, handoffs and ad exports local. User requested an original desktop layout and preview.
+- **Work done** — Shared dashboard handlers across layouts. Added DesktopDashboard, themes, custom DeskArt and a book picker. Captured two 1440px previews with sample rooms. Kept mobile layout.
+- **Verification** — Node 22 build passed with Vite warnings, two SEO tests and all three runtime audits passed. Chrome tested 320–1440px, theme switch, profile, room menus, invitation and rename dialogs, delete cancellation, empty state, language selection and create/join with mocked APIs. No live account or unchanged backend, runner, persistence, Android or ad tests.
+- **Resume here** — None. Local only.
+
+### 2026-12-27 13:05 UTC — Codex — Publish desktop dashboard
+- **Status** — Complete
+- **Picked up from** — main d5424c5 matching origin, local dashboard work, handoffs and ad exports. User approved the desktop preview for push.
+- **Work done** — Separated shared LanguageBook artwork. Prepared desktop redesign and related handoffs only, keeping the original mobile layout on main and the mobile redesign local.
+- **Verification** — Staged frontend passed Node 22 build with Vite warnings, two SEO tests, and Chrome checks from 320 to 1440px with mock room and account APIs. Three runtime audits passed earlier this session. No live accounts or unrelated app suites.
+- **Resume here** — Verify remote main after pushing.

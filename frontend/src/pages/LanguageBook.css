@@ -1,0 +1,28 @@
+.md-book {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 40px;
+  flex: none;
+  aspect-ratio: 3/4;
+  border-radius: 8% / 6%;
+  background: color-mix(in srgb, var(--cover) 72%, black);
+  box-shadow: 0 5px 10px #0003;
+  color: #181819;
+  container-type: inline-size;
+}
+.cover-0 { --cover: #e6b339 }
+.cover-1 { --cover: #4c6aa8 }
+.cover-2 { --cover: #d75231 }
+.cover-3 { --cover: #e5d9be }
+.cover-4 { --cover: #4a524f }
+.cover-5 { --cover: #a8b9da }
+.cover-6 { --cover: #13877a }
+.cover-7 { --cover: #e79877 }
+.cover-8 { --cover: #6d527c }
+.md-book:is(.cover-1,.cover-4,.cover-6,.cover-8) { color: #fff9e8 }
+.md-book::before, .md-book::after { content: ''; position: absolute; border-radius: inherit }
+.md-book::before { inset: 86% 2% 2% 5%; background: repeating-linear-gradient(#fff6e2 0 2px,#d3c6ae 2px 3px) }
+.md-book::after { inset: 0 0 7.5%; background: linear-gradient(90deg,transparent 10%,#0003 10% 12.5%,#fff3 12.5% 14%,transparent 14%),var(--cover) }
+.md-book :is(svg,b) { width: 46%; height: auto; aspect-ratio: 1; z-index: 1; transform: translate(14%,-10%) }
+.md-book b { width: auto; aspect-ratio: auto; font-size: 28cqw; font-weight: 600 }
