@@ -1,19 +1,11 @@
 import RoomInvitations from '../components/RoomInvitations'
 import DesktopRooms from './DesktopRooms'
-import useCompactLayout from '../hooks/useCompactLayout'
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import axios from 'axios'
 import { useAuth } from '../context/AuthContext'
-import ShinyText from '../components/ShinyText'
-import WarpText from '../components/WarpText'
-import GooeyNav from '../components/GooeyNav'
-import { FiHome, FiUsers, FiArrowRight, FiMoreVertical, FiCalendar, FiClock, FiTerminal, FiEdit2 } from 'react-icons/fi'
-import { formatUsername } from '../utils/format'
-import { LANG_COLORS, LANG_THEME, getLangIcon } from '../utils/icons'
-import { getLangDisplay } from '../utils/languages'
+import { FiEdit2 } from 'react-icons/fi'
 import usePageMeta from '../hooks/usePageMeta'
-import { Link } from 'react-router-dom'
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
 
@@ -24,7 +16,6 @@ const authHeader = () => ({
 export default function MyRooms() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
-  const compact = useCompactLayout()
   const [failed, setFailed] = useState(false)
 
   usePageMeta({
@@ -36,8 +27,6 @@ export default function MyRooms() {
   const [rooms, setRooms] = useState([])
   const [loading, setLoading] = useState(true)
   const [shareModal, setShareModal] = useState(null)
-  const [activeDropdown, setActiveDropdown] = useState(null)
-  const [profileDropdownOpen, setProfileDropdownOpen] = useState(false)
   const [renameModal, setRenameModal] = useState(null) // room object
   const [renameName, setRenameName] = useState('')
   const [renameLoading, setRenameLoading] = useState(false)
@@ -69,7 +58,6 @@ export default function MyRooms() {
     setRenameModal(room)
     setRenameName(room.name)
     setRenameError('')
-    setActiveDropdown(null)
   }
 
   const handleRenameSubmit = async (e) => {
@@ -98,211 +86,18 @@ export default function MyRooms() {
     try {
       await axios.delete(`${API}/rooms/${roomId}`, authHeader())
       setRooms(rooms.filter(r => r.id !== roomId))
-      setActiveDropdown(null)
     } catch (err) {
       console.error('Delete room error:', err)
       alert('Failed to delete room.')
     }
   }
 
-  // Close dropdown if clicking outside
-  useEffect(() => {
-    const handleClickOutside = (e) => {
-      if (!e.target.closest('.profile-dropdown-container')) {
-        setProfileDropdownOpen(false)
-      }
-      setActiveDropdown(null)
-    }
-    window.addEventListener('click', handleClickOutside)
-    return () => window.removeEventListener('click', handleClickOutside)
-  }, [])
-
   return (
-    <div className={compact ? 'min-h-screen bg-[#0f0f13] flex flex-col relative overflow-hidden font-sans' : undefined}>
-      {!compact ? (
-        <DesktopRooms user={user} logout={logout} rooms={rooms} loading={loading}
-          failed={failed} retry={fetchRooms} enter={enterRoom} rename={openRenameModal}
-          invite={setShareModal} remove={handleDeleteRoom} />
-      ) : <>
-      <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-purple-600/20 blur-[120px] rounded-full pointer-events-none" />
-      <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-blue-600/10 blur-[120px] rounded-full pointer-events-none" />
-      
-      <div className="relative z-10 flex flex-col h-full flex-1 pointer-events-none">
-        
-        {/* Navbar */}
-        <nav className="flex items-center justify-between px-3 py-2 sm:px-6 sm:py-4 bg-black/30 backdrop-blur-md border-b border-white/5 pointer-events-auto">
-          <div className="flex items-center gap-3 cursor-pointer" onClick={() => navigate('/')}>
-            <ShinyText
-              text="CodeCollab"
-              speed={2.5}
-              color="#b5b5b5"
-              shineColor="#ffffff"
-              className="text-lg sm:text-2xl font-extrabold tracking-tight cursor-default"
-            />
-          </div>
+    <div>
+      <DesktopRooms user={user} logout={logout} rooms={rooms} loading={loading}
+        failed={failed} retry={fetchRooms} enter={enterRoom} rename={openRenameModal}
+        invite={setShareModal} remove={handleDeleteRoom} />
 
-          <Link to="/dashboard" className="md:hidden ml-auto mr-3 inline-flex min-h-11 items-center px-2 text-sm font-semibold text-purple-300">Dashboard</Link>
-          {/* Center Nav Items */}
-          <div className="absolute left-1/2 -translate-x-1/2 hidden md:flex items-center gap-2 bg-[#1A1625] px-4 py-2 rounded-[2rem] border border-white/5">
-            <GooeyNav 
-              items={[
-                { label: "Dashboard", href: "/dashboard", icon: <FiHome className="w-4 h-4" /> },
-                { label: "My Rooms", href: "/my-rooms", icon: <FiUsers className="w-4 h-4" /> }
-              ]} 
-              initialActiveIndex={1}
-              particleCount={9}
-            />
-          </div>
-
-          <div className="flex items-center relative profile-dropdown-container">
-            <button 
-              type="button"
-              aria-label="User profile menu"
-              className="flex items-center justify-center bg-white/5 w-11 h-11 sm:w-10 sm:h-10 rounded-full border border-white/10 shadow-lg relative z-20 cursor-pointer hover:border-purple-500/50 transition-colors focus:outline-none focus:ring-2 focus:ring-purple-400"
-              onClick={() => setProfileDropdownOpen(!profileDropdownOpen)}
-            >
-              {user?.avatar_url ? (
-                <img src={user.avatar_url} alt={`${user.username || 'User'} avatar`} className="w-8 h-8 rounded-full object-cover pointer-events-none" />
-              ) : (
-                <div className="w-8 h-8 bg-purple-500 rounded-full flex items-center justify-center text-xs font-bold text-white shadow-inner pointer-events-none">
-                  {formatUsername(user?.username)?.[0]?.toUpperCase()}
-                </div>
-              )}
-            </button>
-            
-            {profileDropdownOpen && (
-              <div className="absolute top-full right-0 mt-2 w-48 bg-[#1A1625] border border-white/10 rounded-xl shadow-2xl py-1 z-50 animate-in fade-in zoom-in-95 duration-100">
-                <div className="px-4 py-3 border-b border-white/5 mb-1">
-                  <p className="text-sm text-white font-medium truncate">{user?.username}</p>
-                  <p className="text-xs text-slate-400 truncate">{user?.email}</p>
-                </div>
-                <button 
-                  onClick={(e) => { e.stopPropagation(); logout(); }}
-                  className="w-full text-left px-4 py-3 md:py-2 text-sm text-red-400 hover:text-red-300 hover:bg-red-400/10 transition-colors flex items-center gap-2"
-                >
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-                  </svg>
-                  Sign Out
-                </button>
-              </div>
-            )}
-          </div>
-        </nav>
-
-        {/* Content */}
-        <div data-main-content tabIndex={-1} role="main" className="flex-1 max-w-[1400px] mx-auto w-full px-4 py-6 sm:px-6 sm:py-12 pointer-events-auto flex flex-col">
-          <div className="mb-5 sm:mb-10 text-left w-full flex items-center justify-between">
-            <div>
-              <h1 className="text-2xl sm:text-4xl [overflow-wrap:anywhere] font-extrabold tracking-tight mb-2 text-white drop-shadow-md">
-                My Rooms
-              </h1>
-              <p className="text-slate-400 text-base sm:text-lg">Browse your entire workspace history.</p>
-            </div>
-          </div>
-
-          {loading ? (
-            <div className="flex-1 flex items-center justify-center">
-              <div className="w-12 h-12 border-4 border-[#A78BFA] border-t-transparent rounded-full animate-spin"></div>
-            </div>
-          ) : rooms.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 pb-12">
-              {rooms.map(room => {
-                const theme = LANG_THEME[room.language] || { bg: 'bg-slate-500/10', text: 'text-slate-400' };
-                return (
-                  <div key={room.id} className="bg-[#121016] border border-white/5 rounded-3xl p-4 sm:p-6 flex flex-col hover:border-white/10 transition-colors shadow-xl w-full">
-                    
-                    <div className="flex items-start justify-between mb-8">
-                      <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${theme.bg} ${theme.text}`}>
-                        {getLangIcon(room.language, "w-6 h-6")}
-                      </div>
-                      <div className="relative">
-                        <button 
-                          className="text-slate-500 hover:text-white transition-colors grid place-items-center w-11 h-11 -mr-2"
-                          aria-label={`Actions for ${room.name}`}
-                          onClick={e => { e.stopPropagation(); setActiveDropdown(activeDropdown === room.id ? null : room.id); }}
-                        >
-                          <FiMoreVertical className="w-5 h-5" />
-                        </button>
-                        
-                        {activeDropdown === room.id && (
-                          <div className="absolute right-0 mt-2 w-48 bg-[#1A1625] border border-white/10 rounded-xl shadow-2xl py-1 z-10 animate-in fade-in zoom-in-95 duration-100">
-                            <button 
-                              onClick={(e) => { e.stopPropagation(); openRenameModal(room); }}
-                              className="w-full text-left px-4 py-3 md:py-2 text-sm text-slate-300 hover:text-white hover:bg-white/5 transition-colors flex items-center gap-2"
-                            >
-                              <FiEdit2 className="w-4 h-4 text-purple-400" />
-                              Rename Room
-                            </button>
-                            <button 
-                              onClick={(e) => { e.stopPropagation(); setShareModal(room); setActiveDropdown(null); }}
-                              className="w-full text-left px-4 py-3 md:py-2 text-sm text-slate-300 hover:text-white hover:bg-white/5 transition-colors"
-                            >
-                              Share Workspace
-                            </button>
-                            <button 
-                              onClick={(e) => { e.stopPropagation(); handleDeleteRoom(room); }}
-                              className="w-full text-left px-4 py-3 md:py-2 text-sm text-red-400 hover:text-red-300 hover:bg-red-400/10 transition-colors"
-                            >
-                              Delete Room
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="mb-8">
-                      <h3 className="font-bold text-xl text-white truncate mb-4">{room.name}</h3>
-                      <div className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold ${theme.bg} ${theme.text}`}>
-                        {getLangIcon(room.language, "w-3.5 h-3.5")}
-                        {getLangDisplay(room.language)}
-                      </div>
-                    </div>
-
-                    <div className="mt-auto">
-                      <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500 font-medium mb-6">
-                        <div className="flex items-center gap-2">
-                          <FiCalendar className="w-4 h-4" />
-                          {new Date(room.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <FiClock className="w-4 h-4" />
-                          {new Date(room.created_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
-                        </div>
-                      </div>
-
-                      <button onClick={() => enterRoom(room)} className="w-full py-3.5 bg-[#1a1a24] hover:bg-[#22222e] text-white text-sm font-bold rounded-2xl flex items-center justify-center gap-3 transition-colors border border-white/5">
-                        Open Room <FiArrowRight className="w-4 h-4 text-[#A78BFA]" />
-                      </button>
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          ) : (
-            <div className="flex flex-col items-center justify-center flex-1 min-h-[300px] bg-[#121016] border border-white/5 rounded-3xl p-5 sm:p-12">
-              <div className="w-16 h-16 bg-[#2D2342] rounded-full flex items-center justify-center mb-4 text-[#A78BFA]">
-                <FiTerminal className="w-8 h-8" />
-              </div>
-              <h3 className="text-lg font-semibold text-white mb-2">No active workspaces</h3>
-              <p className="text-slate-400 text-sm max-w-xs text-center">Go to your Dashboard and create your first room to start collaborating in real-time.</p>
-              <button onClick={() => navigate('/dashboard')} className="mt-6 px-6 py-3 bg-[#6D28D9] hover:bg-[#5B21B6] text-white font-bold rounded-xl flex items-center gap-2">
-                Back to Dashboard
-              </button>
-            </div>
-          )}
-          
-          <footer className="w-full text-center py-8 text-slate-500 text-sm mt-auto flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-white/5">
-            <div>© 2026 CodeCollab. All rights reserved.</div>
-            <div className="flex items-center gap-6">
-              <Link to="/privacy" className="hover:text-slate-300 transition-colors">Privacy Policy</Link>
-              <Link to="/" className="hover:text-slate-300 transition-colors">Home</Link>
-            </div>
-          </footer>
-        </div>
-      </div>
-
-      </>}
       {shareModal && <RoomInvitations key={shareModal.id} room={shareModal}
         onClose={() => setShareModal(null)} onEnter={enterRoom}
         onReplace={updated => {

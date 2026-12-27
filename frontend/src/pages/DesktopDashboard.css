@@ -38,7 +38,7 @@
 }
 .desk :is(a,button) { gap: 9px; justify-content: center; transition: color .16s, background-color .16s }
 .desk :is(a,button):hover { color: var(--accent) }
-.desk :focus-visible, .desk-title label:focus-within { outline: 2px solid var(--accent); outline-offset: 3px }
+.desk :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px }
 .desk header { border-bottom: 1px solid var(--line) }
 .desk nav { height: 80px; gap: 32px; color: var(--sub); font-size: 15px; font-weight: 600 }
 .desk nav a { height: 100%; position: relative }
@@ -80,14 +80,15 @@
 .desk-intro p { font-size: 18px }
 .desk-columns { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(380px, 1fr); gap: clamp(24px, 2.6vw, 42px) }
 .desk-title { justify-content: space-between }
-.desk-title :is(a,label), .desk-recent p button { color: var(--accent); font-size: 15px; font-weight: 600 }
+.desk-title a, .desk-recent p button { color: var(--accent); font-size: 15px; font-weight: 600 }
 .desk-title a:hover { text-decoration: underline }
 .desk h2 { font-size: 26px; font-weight: 600; letter-spacing: -.04em }
 .desk-room, .desk-start, .desk-empty { border-radius: 20px; background: var(--panel); border: 1px solid var(--line) }
 .desk-room { margin-top: 12px; padding-right: 18px; transition: border-color .16s }
 .desk-recent article:nth-of-type(5) { display: none }
 .desk-room:hover { border-color: var(--sub) }
-.desk-room:nth-last-child(-n+2) .desk-menu { top: auto; bottom: 100% }
+.desk-menu { overflow-y: auto; overscroll-behavior: contain }
+.desk-menu[data-up=true] { top: auto; bottom: calc(100% + 5px) }
 .desk-open { min-width: 0; flex: 1; min-height: clamp(84px, 11vh, 106px); padding: 10px 12px 10px 22px; text-align: left; border-radius: 20px }
 .desk-open .md-book { width: clamp(44px, 5.8vh, 54px); margin-right: 14px; transition: transform .2s }
 .desk-open:hover .md-book { transform: rotate(-5deg) translateY(-3px) }
@@ -106,8 +107,6 @@
 .desk-start form { display: flex; flex-direction: column; gap: 22px; flex: 1; font-size: 15px }
 .desk-start input { display: block; border-radius: 12px; background: var(--paper); border: 1px solid var(--line); margin-top: 8px; padding: 13px 16px; width: 100%; font-size: 16px }
 .desk-start input::placeholder { color: var(--sub); font-weight: 400; opacity: .85 }
-.desk-title label { display: flex; align-items: center; gap: 5px; position: relative; font-size: 14px }
-.desk-title select { cursor: pointer; opacity: 0; position: absolute; inset: 0; width: 100% }
 .desk-picker { justify-content: space-between; margin: 8px -10px 0 }
 .desk-picker > button { width: 8%; height: 60px; font-size: 24px; color: var(--sub) }
 .desk-picker > button:active { transform: scale(.9) }
@@ -174,6 +173,8 @@
   .desk-open small { font-size: 13px }
   .desk-room { padding-right: 6px }
   .desk-start { padding-inline: 18px }
+  .desk-track { height: 106px; --book-width: min(80%, 46px) }
+  .desk-picker i { top: calc(50% - 61cqw - 10px) }
   .desk nav { gap: 22px }
   .desk-intro p { font-size: 16px }
 }
@@ -184,4 +185,81 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .desk * { transition: none !important }
+}
+
+.desk-track { touch-action: pan-y pinch-zoom; user-select: none; flex: 1 }
+.desk-start fieldset, .desk-intro > div { min-width: 0 }
+.desk-options > button, .desk nav > button { min-width: 44px; min-height: 44px }
+.desk-title .desk-select button { min-height: 40px }
+.desk-picker > button { min-width: 40px }
+.desk-room .desk-open { align-self: stretch }
+@media (max-height: 600px), (max-width: 767px) {
+  .desk-start { position: static }
+}
+@media (max-width: 767px) {
+  .desk :is(nav,main,footer) { width: calc(100% - 32px); max-width: 600px }
+  .desk nav { height: auto; display: grid; grid-template-columns: 1fr auto auto; gap: 0 10px; padding-top: 8px }
+  .desk nav > button { grid-column: 2; grid-row: 1 }
+  .desk nav .desk-options { grid-column: 3; grid-row: 1; margin-left: 0 }
+  .desk nav a:not(.desk-brand) { grid-row: 2; height: 46px; font-size: 14px }
+  .desk nav a:nth-child(2) { justify-self: start }
+  .desk nav a:nth-child(3) { grid-column: 2 / 4; justify-self: end }
+  .desk .desk-brand { font-size: 23px; gap: 6px }
+  .desk-brand svg { font-size: 26px }
+  .desk-intro { padding: 17px 0; gap: 10px }
+  .desk h1 { font-size: clamp(26px, 6vw, 34px) }
+  .desk-intro p { font-size: 14px; margin-top: 5px }
+  .desk-columns { display: flex; flex-direction: column; gap: 18px }
+  .desk-start { order: -1; width: 100%; padding: 4px 16px 16px }
+  .desk-tabs { margin-bottom: 16px }
+  .desk-tabs button { height: 48px; font-size: 16px; gap: 6px }
+  .desk-start form { gap: 12px }
+  .desk-start input { padding: 11px 12px; margin-top: 6px }
+  .desk-picker { margin: 0 -12px }
+  .desk-track { height: clamp(94px, 24vw, 126px); --book-width: min(76%, 62px) }
+  .desk-picker i { top: calc(50% - min(58cqw, 48px) - 10px) }
+  .desk-start .desk-submit { min-height: 46px }
+  .desk h2 { font-size: 22px }
+  .desk-title a { min-height: 44px }
+  .desk-recent article { margin-top: 9px }
+  .desk-open { min-height: 82px; padding-left: 13px }
+  .desk-open strong { font-size: 17px }
+  .desk-recent .desk-open time { display: inline }
+  .desk-recent .desk-open time::before { display: inline; margin-inline: 6px }
+  .desk footer { font-size: 12px; gap: 12px; padding-block: 14px calc(14px + env(safe-area-inset-bottom)) }
+  .desk footer a { min-height: 44px; gap: 4px }
+  .desk-empty { padding: 28px 16px }
+}
+@media (max-width: 520px) {
+  .desk-art { display: none }
+  .desk-start output { font-size: 14px }
+}
+@media (max-width: 380px) {
+  .desk :is(nav,main,footer) { width: calc(100% - 24px) }
+  .desk-track button { width: 33.333%; left: 33.333% }
+  .desk-track { height: 106px; --book-width: min(72%, 48px) }
+  .desk-track button[data-distance="2"] { visibility: hidden; transition: transform .36s, visibility 0s .36s }
+  .desk-picker i { top: calc(50% - min(55cqw, 37px) - 10px) }
+  .desk-tabs button { font-size: 15px }
+  .desk footer { flex-wrap: wrap; justify-content: center; gap: 0 18px }
+  .desk footer span { width: 100%; text-align: center }
+}
+@media (min-width: 521px) and (max-height: 480px) {
+  .desk nav { display: flex; gap: 10px; padding: 0; height: 56px }
+  .desk nav a:not(.desk-brand) { height: 100%; font-size: 14px }
+  .desk nav a:not(.desk-brand) svg { display: none }
+  .desk .desk-brand { font-size: 20px }
+  .desk-intro { padding: 12px 0 }
+  .desk-art { display: none }
+  .desk-track { height: 98px; --book-width: min(72%, 48px) }
+  .desk-picker i { top: calc(50% - min(55cqw, 37px) - 10px) }
+}
+@media (min-width: 1900px) {
+  .desk :is(nav,main,footer) { width: min(84%, 1760px) }
+  .desk-open strong { font-size: 23px }
+  .desk-open small { font-size: 16px }
+  .desk-start { padding: 18px 36px 36px }
+  .desk-start form { gap: 28px }
+  .desk-track { height: 186px; --book-width: min(72%, 92px) }
+  .desk-picker i { top: calc(50% - min(55cqw, 71px) - 10px) }
 }

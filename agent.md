@@ -390,3 +390,17 @@ Every AI agent working on this repository must log each task here, including inv
 - **Work done** — Prepared the six desktop and My Rooms files and associated handoffs. Excluded local mobile Dashboard and ad exports.
 - **Verification** — Built the staged snapshot with Node 22 and existing Vite warnings. Both SEO tests, three runtime audits and Chrome checks on the production build passed. Mocked accounts and rooms tested at 320–1920px including book movement, navigation, filters, sorting and room actions. No live accounts or unrelated app suites.
 - **Resume here** — Verify remote main after push.
+
+### 2026-12-27 13:32 UTC — Codex — Theme desktop dropdowns
+- **Status** — Complete
+- **Picked up from** — main 653017a with local mobile draft, handoffs and ad exports. Screenshots showed native menus for room sorting, language filtering and dashboard languages.
+- **Work done** — Replaced the three desktop selects with a shared themed combobox, book icons, group labels, scroll and viewport positioning, typeahead and keyboard navigation. Saved previews outside Git.
+- **Verification** — Node 22 build with existing Vite warnings, three runtime audits and diff checks passed. Chrome with mock accounts tested 768–1440px, both themes, sorting, filtering, 37 languages, selecting Tcl, typeahead, Escape, Tab, arrows and outside click. No live accounts, screen reader or unrelated app tests.
+- **Resume here** — Local only. Keep prior mobile work separate when publishing.
+
+### 2026-12-27 13:35 UTC — Codex — Responsive dashboard, rooms and menus
+- **Status** — Complete
+- **Picked up from** — main 653017a matching origin, themed dropdowns, prior mobile prototype, handoffs and ad exports local. User requested the new UI across screen sizes and push.
+- **Work done** — Unified Dashboard and My Rooms across breakpoints. Adapted navigation, cards, touch book carousel, forms, filters and themed menus for phones, tablets and wide displays. Kept the earlier standalone mobile prototype and ad exports out of the commit.
+- **Verification** — Node 22 build with existing Vite warnings, two SEO tests, three runtime audits and staged whitespace passed. Chrome production preview with mock APIs checked 15 sizes from 320 to 2560px, portrait and landscape, menu bounds, light/dark themes, keyboard, swipe, sorting, filtering, share, create and join. No physical device or live account tests. Unchanged backend, persistence, isolation, Android and ad suites skipped.
+- **Resume here** — Verify GitHub main after push.

@@ -1,5 +1,7 @@
+import { useRef } from 'react'
+import DesktopSelect from './DesktopSelect'
 import { Link } from 'react-router-dom'
-import { FiArrowRight, FiCheck, FiChevronDown, FiChevronLeft, FiChevronRight, FiLogIn, FiPlus, FiBookOpen } from 'react-icons/fi'
+import { FiArrowRight, FiCheck, FiChevronLeft, FiChevronRight, FiLogIn, FiPlus, FiBookOpen } from 'react-icons/fi'
 import { DesktopLayout, RoomCard } from './DesktopLayout'
 import { formatUsername } from '../utils/format'
 import { LANGUAGES, getLangDisplay, getLanguagesByCategory } from '../utils/languages'
@@ -23,32 +25,39 @@ function RoomList({ rooms, listStatus, retry, enter, rename, invite, remove }) {
   </section>
 }
 
-const groups = getLanguagesByCategory()
+const languages = Object.entries(getLanguagesByCategory()).flatMap(([group, keys]) =>
+  keys.map(key => ({ value: key, label: getLangDisplay(key), language: key, group }))
+)
 // Keep the most common choices together around the default book.
 const featured = ['cpp', 'java', 'javascript', 'python', 'typescript']
 const shelf = [...featured, ...LANGUAGES.filter(key => !featured.includes(key))]
 function Languages({ value, choose }) {
+  const touch = useRef(null)
   const index = shelf.indexOf(value)
   const at = n => shelf[(index + n + shelf.length) % shelf.length]
   return <fieldset>
     <div className="desk-title">
       <span>Language</span>
-      <label>All languages <FiChevronDown />
-        <select aria-label="All languages" value={value} onChange={e => choose(e.target.value)}>
-          {Object.entries(groups).map(([name, keys]) => <optgroup key={name} label={name}>
-            {keys.map(key => <option key={key} value={key}>{getLangDisplay(key)}</option>)}
-          </optgroup>)}
-        </select>
-      </label>
+      <DesktopSelect label="All languages" caption="All languages" value={value}
+        options={languages} onChange={choose} />
     </div>
     <div className="desk-picker">
       <button type="button" aria-label="Previous language" onClick={() => choose(at(-1))}><FiChevronLeft /></button>
-      <div className="desk-track">
+      <div className="desk-track"
+        onTouchStart={e => { touch.current = e.touches.length === 1 ? e.touches[0] : null }}
+        onTouchCancel={() => { touch.current = null }}
+        onTouchEnd={e => {
+          if (!touch.current) return
+          const dx = e.changedTouches[0].clientX - touch.current.clientX
+          const dy = e.changedTouches[0].clientY - touch.current.clientY
+          touch.current = null
+          if (Math.abs(dx) > 30 && Math.abs(dx) > Math.abs(dy)) choose(at(dx < 0 ? 1 : -1))
+        }}>
         {/* Keep two books beyond each edge for animated one- and two-place moves. */}
         {[-4, -3, -2, -1, 0, 1, 2, 3, 4].map(offset => {
           const language = at(offset)
           const hidden = Math.abs(offset) > 2
-          return <button type="button" key={language} aria-pressed={!offset}
+          return <button type="button" key={language} data-distance={Math.abs(offset)} aria-pressed={!offset}
             style={{ '--position': offset }} aria-hidden={hidden} tabIndex={hidden ? -1 : 0}
             aria-label={getLangDisplay(language)} title={getLangDisplay(language)} onClick={() => choose(language)}>
             <Book language={language} />{!offset && <i><FiCheck /></i>}
@@ -74,7 +83,10 @@ function StartRoom({ form, setForm, code, setCode, loading, error, tab, changeTa
           <input required maxLength={100} value={form.name} placeholder="Give your room a name"
             onChange={e => setForm({ ...form, name: e.target.value })} />
         </label>
-        <Languages value={form.language} choose={language => setForm({ ...form, language })} />
+        <Languages value={form.language} choose={language => {
+          setForm({ ...form, language })
+          localStorage.setItem('cc_dashboard_language', language)
+        }} />
       </> : <>
         <label>Room code
           <input required maxLength={10} value={code} placeholder="XXXXXX"

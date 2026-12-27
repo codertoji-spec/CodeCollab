@@ -1,18 +1,11 @@
 import RoomInvitations from '../components/RoomInvitations'
 import { useState, useEffect } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import axios from 'axios'
 import { useAuth } from '../context/AuthContext'
-import useCompactLayout from '../hooks/useCompactLayout'
 import DesktopDashboard from './DesktopDashboard'
-import WarpText from '../components/WarpText'
-import ShinyText from '../components/ShinyText'
-import Carousel from '../components/Carousel'
-import GooeyNav from '../components/GooeyNav'
-import { FiFileText, FiHome, FiUsers, FiGlobe, FiPlus, FiLogIn, FiArrowRight, FiShield, FiTerminal, FiMoreVertical, FiCalendar, FiClock, FiZap, FiCode, FiEdit2 } from 'react-icons/fi'
-import { formatUsername } from '../utils/format'
-import { LANG_COLORS, LANG_THEME, getLangIcon } from '../utils/icons'
-import { LANGUAGES, getLangDisplay, getLanguagesByCategory, CATEGORIES } from '../utils/languages'
+import { FiEdit2 } from 'react-icons/fi'
+import { LANGUAGES } from '../utils/languages'
 import usePageMeta from '../hooks/usePageMeta'
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
@@ -22,7 +15,6 @@ const authHeader = () => ({
 })
 
 export default function Dashboard() {
-  const compact = useCompactLayout()
   const { user, logout } = useAuth()
   const navigate = useNavigate()
 
@@ -34,12 +26,12 @@ export default function Dashboard() {
   });
   const [rooms, setRooms] = useState([])
   const [tab, setTab] = useState('create') // 'create' | 'join'
-  const [createForm, setCreateForm] = useState({ name: '', language: 'javascript' })
+  const [createForm, setCreateForm] = useState(() => {
+    const saved = localStorage.getItem('cc_dashboard_language')
+    return { name: '', language: LANGUAGES.includes(saved) ? saved : 'javascript' }
+  })
   const [joinCode, setJoinCode] = useState('')
   const [shareModal, setShareModal] = useState(null)
-  const [activeDropdown, setActiveDropdown] = useState(null)
-  const [langDropdownOpen, setLangDropdownOpen] = useState(false)
-  const [profileDropdownOpen, setProfileDropdownOpen] = useState(false)
   const [renameModal, setRenameModal] = useState(null) // room object
   const [renameName, setRenameName] = useState('')
   const [renameLoading, setRenameLoading] = useState(false)
@@ -100,7 +92,6 @@ export default function Dashboard() {
     setRenameModal(room)
     setRenameName(room.name)
     setRenameError('')
-    setActiveDropdown(null)
   }
 
   const handleRenameSubmit = async (e) => {
@@ -129,32 +120,14 @@ export default function Dashboard() {
     try {
       await axios.delete(`${API}/rooms/${roomId}`, authHeader())
       setRooms(rooms.filter(r => r.id !== roomId))
-      setActiveDropdown(null)
     } catch (err) {
       console.error('Delete room error:', err)
       alert('Failed to delete room.')
     }
   }
 
-  // Close dropdowns if clicking outside
-  useEffect(() => {
-    const handleClickOutside = (e) => {
-      // Don't close language dropdown if clicking inside it
-      if (!e.target.closest('.lang-select-container')) {
-        setLangDropdownOpen(false)
-      }
-      if (!e.target.closest('.profile-dropdown-container')) {
-        setProfileDropdownOpen(false)
-      }
-      setActiveDropdown(null)
-    }
-    window.addEventListener('click', handleClickOutside)
-    return () => window.removeEventListener('click', handleClickOutside)
-  }, [])
-
   return (
-    <div className={compact ? 'min-h-screen flex flex-col relative overflow-hidden bg-black text-slate-100' : 'text-slate-100'}>
-      {!compact ? (
+    <div className="text-slate-100">
       <DesktopDashboard user={user} logout={logout} rooms={rooms} listStatus={listStatus}
         retry={() => setAttempt(n => n + 1)} enter={enterRoom} invite={setShareModal}
         rename={openRenameModal} remove={handleDeleteRoom}
@@ -163,339 +136,6 @@ export default function Dashboard() {
         changeTab={value => { setTab(value); setError('') }}
         create={e => { setTab('create'); handleCreate(e) }}
         join={e => { setTab('join'); handleJoin(e) }} />
-      ) : (
-      <div className="relative z-10 flex flex-col h-full flex-1 pointer-events-none">
-        
-        {/* Navbar */}
-        <nav className="flex items-center justify-between px-3 py-2 sm:px-6 sm:py-4 bg-black/30 backdrop-blur-md border-b border-white/5 pointer-events-auto">
-          <div className="flex items-center gap-3">
-            <Link to="/">
-              <ShinyText
-                text="CodeCollab"
-                speed={2.5}
-                color="#b5b5b5"
-                shineColor="#ffffff"
-                className="text-lg sm:text-2xl font-extrabold tracking-tight cursor-default hover:opacity-80 transition-opacity"
-              />
-            </Link>
-          </div>
-
-          <Link to="/my-rooms" className="md:hidden ml-auto mr-3 inline-flex min-h-11 items-center px-2 text-sm font-semibold text-purple-300">My Rooms</Link>
-          {/* Center Nav Items */}
-          <div className="absolute left-1/2 -translate-x-1/2 hidden md:flex items-center gap-2 bg-[#1A1625] px-4 py-2 rounded-[2rem] border border-white/5">
-            <GooeyNav 
-              items={[
-                { label: "Dashboard", href: "/dashboard", icon: <FiHome className="w-4 h-4" /> },
-                { label: "My Rooms", href: "/my-rooms", icon: <FiUsers className="w-4 h-4" /> }
-              ]} 
-              initialActiveIndex={0}
-              particleCount={9}
-            />
-          </div>
-          <div className="flex items-center relative profile-dropdown-container">
-            <button 
-              type="button"
-              aria-label="User profile menu"
-              className="flex items-center justify-center bg-white/5 w-11 h-11 sm:w-10 sm:h-10 rounded-full border border-white/10 shadow-lg relative z-20 cursor-pointer hover:border-purple-500/50 transition-colors focus:outline-none focus:ring-2 focus:ring-purple-400"
-              onClick={() => setProfileDropdownOpen(!profileDropdownOpen)}
-            >
-              {user?.avatar_url ? (
-                <img src={user.avatar_url} alt={`${user.username || 'User'} avatar`} className="w-8 h-8 rounded-full object-cover pointer-events-none" />
-              ) : (
-                <div className="w-8 h-8 bg-purple-500 rounded-full flex items-center justify-center text-xs font-bold text-white shadow-inner pointer-events-none">
-                  {formatUsername(user?.username)?.[0]?.toUpperCase()}
-                </div>
-              )}
-            </button>
-            
-            {profileDropdownOpen && (
-              <div className="absolute top-full right-0 mt-2 w-48 bg-[#1A1625] border border-white/10 rounded-xl shadow-2xl py-1 z-50 animate-in fade-in zoom-in-95 duration-100">
-                <div className="px-4 py-3 border-b border-white/5 mb-1">
-                  <p className="text-sm text-white font-medium truncate">{user?.username}</p>
-                  <p className="text-xs text-slate-400 truncate">{user?.email}</p>
-                </div>
-                <button 
-                  onClick={(e) => { e.stopPropagation(); logout(); }}
-                  className="w-full text-left px-4 py-3 md:py-2 text-sm text-red-400 hover:text-red-300 hover:bg-red-400/10 transition-colors flex items-center gap-2"
-                >
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-                  </svg>
-                  Sign Out
-                </button>
-              </div>
-            )}
-          </div>
-        </nav>
-
-        {/* Dashboard Content */}
-        <div data-main-content tabIndex={-1} role="main" className="flex-1 max-w-[1400px] mx-auto w-full px-4 py-6 sm:px-6 sm:py-12 pointer-events-auto flex flex-col items-start">
-          <div className="mb-5 sm:mb-10 text-left w-full">
-            <h1 className="text-2xl sm:text-4xl [overflow-wrap:anywhere] font-extrabold tracking-tight mb-2 text-white drop-shadow-md">
-              Welcome back, {formatUsername(user?.username)}
-            </h1>
-            <p className="text-slate-400 text-base sm:text-lg">Create a workspace or continue coding with your team.</p>
-          </div>
-
-          <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
-            
-            {/* Left Column - Actions */}
-            <div className="lg:col-span-4 flex flex-col gap-3 sm:gap-6">
-              
-              {/* Tab Selector */}
-              <div className="flex bg-[#121016] p-1.5 rounded-2xl shadow-inner border border-white/5">
-                <button
-                  onClick={() => { setTab('create'); setError('') }}
-                  className={`flex-1 py-3 flex items-center justify-center gap-2 rounded-xl text-sm font-bold transition-all duration-300 ${tab === 'create' ? 'bg-[#2D2342] text-[#A78BFA] shadow-sm' : 'text-slate-400 hover:text-white'}`}
-                >
-                  <FiPlus className="w-4 h-4" />
-                  Create Room
-                </button>
-                <button
-                  onClick={() => { setTab('join'); setError('') }}
-                  className={`flex-1 py-3 flex items-center justify-center gap-2 rounded-xl text-sm font-bold transition-all duration-300 ${tab === 'join' ? 'bg-[#2D2342] text-[#A78BFA] shadow-sm' : 'text-slate-400 hover:text-white'}`}
-                >
-                  <FiLogIn className="w-4 h-4" />
-                  Join Room
-                </button>
-              </div>
-
-              {error && (
-                <div className="bg-red-500/10 backdrop-blur-md border border-red-500/30 text-red-400 rounded-xl px-4 py-3 text-sm flex items-center gap-2">
-                  <svg className="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
-                  {error}
-                </div>
-              )}
-
-              {/* Action Card */}
-              <div className="bg-[#121016] border border-white/5 rounded-3xl p-4 sm:p-8 shadow-2xl mt-2">
-                {tab === 'create' ? (
-                  <form onSubmit={handleCreate} className="space-y-5">
-                    <div>
-                      <label className="block text-slate-300 text-sm font-semibold mb-2">Room Name</label>
-                      <input
-                        type="text"
-                        className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 transition-all"
-                        placeholder="e.g. System Architecture..."
-                        value={createForm.name}
-                        onChange={e => setCreateForm(f => ({ ...f, name: e.target.value }))}
-                        required
-                        maxLength={100}
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-slate-300 text-sm font-semibold mb-2">Primary Language</label>
-                      <div className="relative lang-select-container">
-                        <div 
-                          className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 flex items-center justify-between cursor-pointer text-white hover:border-purple-500/50 transition-all select-none"
-                          onClick={(e) => { e.stopPropagation(); setLangDropdownOpen(!langDropdownOpen); }}
-                        >
-                          <div className="flex items-center gap-3">
-                            <span className="text-lg flex items-center justify-center w-6">{getLangIcon(createForm.language)}</span>
-                            <span>{getLangDisplay(createForm.language)}</span>
-                          </div>
-                          <div className="text-slate-400">
-                            <svg className={`w-5 h-5 transition-transform duration-200 ${langDropdownOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                            </svg>
-                          </div>
-                        </div>
-                        
-                        {langDropdownOpen && (
-                          <div className="absolute top-full left-0 right-0 mt-2 bg-[#1A1625] border border-white/10 rounded-xl shadow-2xl py-2 z-50 animate-in fade-in zoom-in-95 duration-100 max-h-72 overflow-y-auto">
-                            {(() => {
-                              const grouped = getLanguagesByCategory()
-                              return CATEGORIES.map(cat => {
-                                const langs = grouped[cat]
-                                if (!langs || langs.length === 0) return null
-                                return (
-                                  <div key={cat}>
-                                    <div className="px-4 py-1.5 text-[10px] font-semibold text-slate-500 uppercase tracking-wider sticky top-0 bg-[#1A1625] border-b border-white/5">{cat}</div>
-                                    {langs.map(l => (
-                                      <div
-                                        key={l}
-                                        className={`flex items-center gap-3 px-4 py-3 cursor-pointer transition-colors ${createForm.language === l ? 'bg-purple-500/20 text-white' : 'text-slate-300 hover:bg-white/5 hover:text-white'}`}
-                                        onClick={() => {
-                                          setCreateForm(f => ({ ...f, language: l }))
-                                          setLangDropdownOpen(false)
-                                        }}
-                                      >
-                                        <span className="text-lg flex items-center justify-center w-6">{getLangIcon(l)}</span>
-                                        <span>{getLangDisplay(l)}</span>
-                                        {createForm.language === l && (
-                                          <svg className="w-4 h-4 ml-auto text-purple-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-                                          </svg>
-                                        )}
-                                      </div>
-                                    ))}
-                                  </div>
-                                )
-                              })
-                            })()}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                    <button type="submit" disabled={loading} className="w-full bg-[#6D28D9] text-white hover:bg-[#5B21B6] font-bold py-3.5 flex items-center justify-center gap-2 rounded-xl transition-all shadow-lg hover:shadow-purple-500/20 active:scale-[0.98] mt-4">
-                      {loading ? 'Initializing...' : 'Launch Workspace'}
-                      <FiArrowRight className="w-4 h-4" />
-                    </button>
-                    <div className="flex items-center justify-center gap-2 mt-4 text-slate-500 text-xs">
-                      <FiShield className="w-3.5 h-3.5" />
-                      Your code. In real time. Together.
-                    </div>
-                  </form>
-                ) : (
-                  <form onSubmit={handleJoin} className="space-y-5">
-                    <div>
-                      <label className="block text-slate-300 text-sm font-semibold mb-2">Room Access Code</label>
-                      <input
-                        type="text"
-                        className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-4 text-white placeholder-slate-600 focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 transition-all font-mono tracking-[0.2em] uppercase text-xl text-center"
-                        placeholder="XXXXXX"
-                        value={joinCode}
-                        onChange={e => setJoinCode(e.target.value.toUpperCase())}
-                        required
-                        maxLength={10}
-                      />
-                    </div>
-                    <button type="submit" disabled={loading} className="w-full bg-[#6D28D9] text-white hover:bg-[#5B21B6] font-bold py-3.5 flex items-center justify-center gap-2 rounded-xl transition-all shadow-lg hover:shadow-purple-500/20 active:scale-[0.98] mt-4">
-                      {loading ? 'Authenticating...' : 'Join Workspace'}
-                      <FiArrowRight className="w-4 h-4" />
-                    </button>
-                    <div className="flex items-center justify-center gap-2 mt-4 text-slate-500 text-xs">
-                      <FiShield className="w-3.5 h-3.5" />
-                      Collaborate securely with your team.
-                    </div>
-                  </form>
-                )}
-              </div>
-            </div>
-
-            {/* Right Column - Recent Rooms Cards */}
-            <div className="lg:col-span-8 flex flex-col w-full h-full">
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-xl font-bold text-white">Recent Rooms</h2>
-                <button onClick={() => navigate('/my-rooms')} className="text-sm font-semibold text-[#A78BFA] hover:text-[#C4B5FD] flex items-center gap-1 transition-colors">
-                  View all <FiArrowRight className="w-4 h-4" />
-                </button>
-              </div>
-
-              {rooms.length > 0 ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-                  {rooms.slice(0, 3).map(room => {
-                    const theme = LANG_THEME[room.language] || { bg: 'bg-slate-500/10', text: 'text-slate-400' };
-                    return (
-                    <div key={room.id} className="bg-[#121016] border border-white/5 rounded-3xl p-4 sm:p-6 flex flex-col hover:border-white/10 transition-colors shadow-xl w-full">
-                      
-                      <div className="flex items-start justify-between mb-8">
-                        <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${theme.bg} ${theme.text}`}>
-                          {getLangIcon(room.language, "w-6 h-6")}
-                        </div>
-                        <div className="relative">
-                          <button 
-                            className="text-slate-500 hover:text-white transition-colors grid place-items-center w-11 h-11 -mr-2"
-                            aria-label={`Actions for ${room.name}`}
-                            onClick={e => { e.stopPropagation(); setActiveDropdown(activeDropdown === room.id ? null : room.id); }}
-                          >
-                            <FiMoreVertical className="w-5 h-5" />
-                          </button>
-                          
-                          {activeDropdown === room.id && (
-                            <div className="absolute right-0 mt-2 w-48 bg-[#1A1625] border border-white/10 rounded-xl shadow-2xl py-1 z-10 animate-in fade-in zoom-in-95 duration-100">
-                              <button 
-                                onClick={(e) => { e.stopPropagation(); openRenameModal(room); }}
-                                className="w-full text-left px-4 py-3 md:py-2 text-sm text-slate-300 hover:text-white hover:bg-white/5 transition-colors flex items-center gap-2"
-                              >
-                                <FiEdit2 className="w-4 h-4 text-purple-400" />
-                                Rename Room
-                              </button>
-                              <button 
-                                onClick={(e) => { e.stopPropagation(); setShareModal(room); setActiveDropdown(null); }}
-                                className="w-full text-left px-4 py-3 md:py-2 text-sm text-slate-300 hover:text-white hover:bg-white/5 transition-colors"
-                              >
-                                Share Workspace
-                              </button>
-                              <button 
-                                onClick={(e) => { e.stopPropagation(); handleDeleteRoom(room); }}
-                                className="w-full text-left px-4 py-3 md:py-2 text-sm text-red-400 hover:text-red-300 hover:bg-red-400/10 transition-colors"
-                              >
-                                Delete Room
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="mb-8">
-                        <h3 className="font-bold text-xl text-white truncate mb-4">{room.name}</h3>
-                        <div className={`inline-flex items-center px-3.5 py-1.5 rounded-full text-xs font-bold ${theme.bg} ${theme.text}`}>
-                          {getLangDisplay(room.language)}
-                        </div>
-                      </div>
-
-                      <div className="mt-auto">
-                        <div className="flex flex-wrap items-center gap-3 sm:gap-5 text-xs text-slate-500 font-medium mb-6">
-                          <div className="flex items-center gap-2">
-                            <FiCalendar className="w-4 h-4" />
-                            {new Date(room.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <FiClock className="w-4 h-4" />
-                            {new Date(room.created_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
-                          </div>
-                        </div>
-
-                        <button onClick={() => enterRoom(room)} className="w-full py-3.5 bg-[#1a1a24] hover:bg-[#22222e] text-white text-sm font-bold rounded-2xl flex items-center justify-center gap-3 transition-colors border border-white/5">
-                          Open Room <FiArrowRight className="w-4 h-4 text-[#A78BFA]" />
-                        </button>
-                      </div>
-                    </div>
-                  )})}
-                </div>
-              ) : (
-                <div className="flex flex-col items-center justify-center h-full min-h-[300px] bg-[#121016] border border-white/5 rounded-3xl p-5 sm:p-12">
-                  <div className="w-16 h-16 bg-[#2D2342] rounded-full flex items-center justify-center mb-4 text-[#A78BFA]">
-                    <FiTerminal className="w-8 h-8" />
-                  </div>
-                  <h3 className="text-lg font-semibold text-white mb-2">No active workspaces</h3>
-                  <p className="text-slate-400 text-sm max-w-xs text-center">Create your first room to start collaborating in real-time.</p>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Pro Tip Banner */}
-          <div className="w-full mt-10 bg-[#121016] border border-white/5 rounded-3xl p-4 sm:p-8 flex items-center justify-between shadow-2xl relative overflow-hidden">
-            <div className="flex items-center gap-6 relative z-10">
-              <div className="w-14 h-14 bg-[#2D2342] rounded-full flex items-center justify-center text-[#A78BFA] shadow-inner shrink-0">
-                <FiZap className="w-6 h-6" />
-              </div>
-              <div>
-                <h3 className="text-xl font-bold text-white mb-1">Pro Tip</h3>
-                <p className="text-slate-400 text-sm">Use rooms to collaborate in real-time, share code, and run it together. Happy coding!</p>
-              </div>
-            </div>
-            
-            <div className="hidden md:flex items-center gap-4 relative z-10 text-slate-500 opacity-20 pointer-events-none">
-              <FiCode className="w-24 h-24" />
-            </div>
-          </div>
-          
-          <footer className="w-full text-center py-8 text-slate-500 text-sm mt-auto flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-white/5">
-            <div>© 2026 CodeCollab. All rights reserved.</div>
-            <div className="flex items-center gap-6">
-              <Link to="/privacy" className="hover:text-slate-300 transition-colors">Privacy Policy</Link>
-              <Link to="/" className="hover:text-slate-300 transition-colors">Home</Link>
-            </div>
-          </footer>
-        </div>
-      </div>
-
-      )}
 
       {shareModal && <RoomInvitations key={shareModal.id} room={shareModal}
         onClose={() => setShareModal(null)} onEnter={enterRoom}

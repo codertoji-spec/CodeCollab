@@ -1,6 +1,7 @@
+import DesktopSelect from './DesktopSelect'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { FiBookOpen, FiChevronDown, FiPlus, FiSearch } from 'react-icons/fi'
+import { FiBookOpen, FiPlus, FiSearch } from 'react-icons/fi'
 import { DesktopLayout, RoomCard } from './DesktopLayout'
 import { getLangDisplay } from '../utils/languages'
 import './DesktopRooms.css'
@@ -40,19 +41,11 @@ export default function DesktopRooms({ user, logout, rooms, loading, failed, ret
               <input aria-label="Search rooms" type="search" placeholder="Search rooms" value={query}
                 onChange={e => setQuery(e.target.value)} />
             </label>
-            <label>
-              <select aria-label="Filter by language" value={active} onChange={e => setLanguage(e.target.value)}>
-                <option value="">All languages</option>
-                {languages.map(key => <option key={key} value={key}>{getLangDisplay(key)}</option>)}
-              </select>
-              <FiChevronDown />
-            </label>
-            <label>
-              <select aria-label="Sort rooms" value={sort} onChange={e => setSort(e.target.value)}>
-                {Object.keys(sorting).map(key => <option key={key}>{key}</option>)}
-              </select>
-              <FiChevronDown />
-            </label>
+            <DesktopSelect label="Filter by language" value={active} onChange={setLanguage}
+              options={[{ value: '', label: 'All languages' }, ...languages.map(key =>
+                ({ value: key, label: getLangDisplay(key), language: key }))]} />
+            <DesktopSelect label="Sort rooms" value={sort} onChange={setSort}
+              options={Object.keys(sorting).map(key => ({ value: key, label: key }))} />
           </div>
           <div className="library-count">
             <span role="status">{matches.length} {matches.length === 1 ? 'room' : 'rooms'}</span>

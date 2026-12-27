@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import {
   FiArrowRight, FiCode, FiEdit2, FiGrid, FiLogOut, FiMoon, FiMoreHorizontal,
@@ -12,13 +12,28 @@ import './DesktopDashboard.css'
 function Options({ label, icon, children }) {
   const panel = useRef(null)
   const [open, setOpen] = useState(false)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open) return
+    const menu = panel.current.lastElementChild
+    function position() {
+      const { top, bottom } = panel.current.getBoundingClientRect()
+      const below = window.innerHeight - bottom
+      const up = below < menu.scrollHeight + 14 && top > below
+      menu.dataset.up = String(up)
+      menu.style.maxHeight = Math.max(0, (up ? top : below) - 12) + 'px'
+    }
     function dismiss(e) {
       if (!panel.current.contains(e.target)) setOpen(false)
     }
+    position()
+    window.addEventListener('resize', position)
+    window.addEventListener('scroll', position)
     document.addEventListener('pointerdown', dismiss)
-    return () => document.removeEventListener('pointerdown', dismiss)
+    return () => {
+      window.removeEventListener('resize', position)
+      window.removeEventListener('scroll', position)
+      document.removeEventListener('pointerdown', dismiss)
+    }
   }, [open])
   return <div className="desk-options" ref={panel}
     onBlur={e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false) }}
