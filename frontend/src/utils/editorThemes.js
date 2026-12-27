@@ -1,8 +1,8 @@
 // Monaco needs literal colors. These match the dashboard palette in DesktopDashboard.css.
 const palettes = {
   'desk-dark': {
-    base: 'vs-dark', text: 'fff5da', comment: '98a4c2', keyword: 'f7c64d', string: 'f0a68a',
-    number: '9fc0f5', type: '7fd0c4', panel: '#1d263f', raised: '#12182a', line: '#384360', sub: '#bac2d6', accent: '#f7c64d',
+    base: 'vs-dark', text: 'f3f1ec', comment: 'a09c93', keyword: 'ffd24a', string: 'f0a68a',
+    number: '9fc0f5', type: '7fd0c4', panel: '#1e1e1e', raised: '#121212', line: '#383838', sub: '#b9b6af', accent: '#ffd24a',
   },
   'desk-light': {
     base: 'vs', text: '22221f', comment: '6b655a', keyword: 'a0331b', string: '0d655b',

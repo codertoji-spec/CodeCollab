@@ -474,3 +474,10 @@ Every AI agent working on this repository must log each task here, including inv
 - **Work done** — Added `LanguageList.java` and used it in `Screen.pickLanguage`, which serves both the dashboard and rooms. The current language is highlighted and the menu opens near it. Added checks to `test/ScreenTest.java`. Raised the version to 2.14 (16) and built `CodeCollab.apk` with the release key.
 - **Verification** — All app checks passed on Android's runtime. The real dialog was also drawn and tapped in a scratch copy of the test. Not tried on a phone by hand. Backend, frontend, runner, persistence and ad checks skipped because they did not change.
 - **Resume here** — The user approved the push and the `android-v2.14` release. Main had moved to 258c24d with website changes only, so this was added on top. Try the menu on a phone.
+
+### 2026-12-27 14:14 UTC — Claude — Near-black and yellow dark theme
+- **Status** — Complete
+- **Picked up from** — Clean main at 258c24d matching origin, with the room redesign live. The user chose neutral black and yellow from four previews to replace navy and gold.
+- **Work done** — Changed only the dark color values in `DesktopDashboard.css` and the matching Monaco theme in `editorThemes.js`. Layout and the light theme are unchanged.
+- **Verification** — Node 22 build with existing Vite warnings, two SEO tests and three runtime audits passed. Checked the loader, room, language menu, output, Dashboard and My Rooms in the browser with a fake server, plus code colors and switching to light. No live account or phone test. Unrelated suites skipped.
+- **Resume here** — The user approved the push to main. Confirm the live site shows the new dark colors.
