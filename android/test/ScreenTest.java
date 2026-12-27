@@ -105,6 +105,7 @@ public class ScreenTest {
         for (int i = 0; i < t.length; i++) { String n = t[i].getName(); v[i] = n.equals("android.content.Context") ? base : n.endsWith("ActivityThread") ? at : n.endsWith(".Instrumentation") ? new Instrumentation() : n.endsWith(".Application") ? f(at.getClass(), "mInitialApplication").get(at) : n.endsWith(".Intent") ? new Intent().setComponent(new ComponentName("com.codecollab.app", ai.name)) : n.endsWith(".ActivityInfo") ? ai : n.endsWith("CharSequence") ? "" : n.endsWith(".Configuration") ? c : t[i] == int.class ? (Object) 0 : t[i] == boolean.class ? (Object) false : n.endsWith(".IBinder") ? new Binder() : null; }
         attach.invoke(h, v); h.setTheme(R.style.BookTheme);
         if (h instanceof RoomActivity) { h.setIntent(new Intent().putExtra("id", "r1").putExtra("name", "Physics simulation")); ((RoomActivity) h).onCreate(null); return h; }
+        if (h instanceof AuthActivity) { ((AuthActivity) h).onCreate(null); return h; }
         if (h instanceof HomeActivity) ((HomeActivity) h).onCreate(null); else ((AllRoomsActivity) h).onCreate(null);
         ((RoomList) h).onResume(); return h;
     }

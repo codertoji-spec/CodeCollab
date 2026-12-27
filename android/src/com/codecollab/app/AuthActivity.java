@@ -19,10 +19,12 @@ import com.codecollab.app.AuthView.Mode;
 import org.json.JSONObject;
 
 /** Sign-in screens, and the entry point for links into the app. */
-public class AuthActivity extends Screen implements AuthView.Host {
+public class AuthActivity extends Screen implements AuthView.Host, WelcomeView.Host {
     private static final long SIGN_IN_WINDOW_MS = 15 * 60 * 1000;
 
     private AuthView view;
+    /** The first-time pages, while they're on screen. */
+    private WelcomeView welcome;
     private String resetToken;
     private boolean busy, night;
     private int attempt;
@@ -55,6 +57,10 @@ public class AuthActivity extends Screen implements AuthView.Host {
         AuthView old = view;
         view = new AuthView(this, this);
         view.setAddress(old.address());
+        if (welcome != null) {
+            showWelcome(welcome.page());
+            return;
+        }
         setContentView(view);
         view.show(old.mode());
         if (busy) view.setBusy(true);
@@ -68,16 +74,31 @@ public class AuthActivity extends Screen implements AuthView.Host {
 
     @Override
     public void onBackPressed() {
+        if (welcome != null) {
+            if (!welcome.back()) super.onBackPressed();
+            return;
+        }
         if (view.mode() == Mode.LOGIN || view.mode() == Mode.USERNAME) super.onBackPressed();
         else show(Mode.LOGIN);
     }
 
     private void start() {
         if (token() != null) goHome();
-        else show(Mode.LOGIN);
+        else if (prefs().getBoolean("welcomed", false)) show(Mode.LOGIN);
+        else showWelcome(0);
+    }
+
+    private void showWelcome(int page) { setContentView(welcome = new WelcomeView(this, page, this)); }
+
+    @Override
+    public void welcomed(Mode next) {
+        prefs().edit().putBoolean("welcomed", true).apply();
+        show(next);
     }
 
     private void goHome() {
+        // Anyone who has signed in doesn't need the welcome pages after signing out.
+        prefs().edit().putBoolean("welcomed", true).apply();
         startActivity(new Intent(this, HomeActivity.class));
         finish();
     }
@@ -127,6 +148,10 @@ public class AuthActivity extends Screen implements AuthView.Host {
     private void show(Mode next) {
         attempt++;
         busy = false;
+        if (welcome != null) {
+            welcome = null;
+            setContentView(view);
+        }
         view.show(next);
     }
 

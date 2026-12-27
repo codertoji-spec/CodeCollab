@@ -348,3 +348,10 @@ Every AI agent working on this repository must log each task here, including inv
 - **Work done** — Published the `POST /api/auth/google/token` endpoint, its shared account service, tests and README row. No environment settings changed.
 - **Verification** — All 103 backend tests passed on Node 22 and the backend runtime audit is clean. Before the push, the live server's Google client ID matched the one in the app. Other suites skipped because they did not change.
 - **Resume here** — Confirm the endpoint is live, then sign in with a real Google account on a phone. If the deployment misbehaves, revert this commit.
+
+### 2026-12-27 09:19 UTC — Claude — Add welcome pages to the Android app
+- **Status** — Complete
+- **Picked up from** — Clean main at 259f4b5. The user asked for an onboarding screen.
+- **Work done** — Added three swipeable pages shown before the first sign-in (`WelcomeView.java`, `WelcomeArt.java`), opened from `AuthActivity`. Links into the app skip them, and signing in or leaving them marks them as seen. Added `test/WelcomeTest.java`. Raised the version to 2.13 (15) and built `CodeCollab.apk` with the release key.
+- **Verification** — All 110 app checks passed on Android's runtime, 17 of them new. Pictures checked in dark, light and large text. Not tried on a phone screen by hand. Backend, frontend, runner, persistence and ad checks skipped because they did not change.
+- **Resume here** — The user approved the push and the `android-v2.13` release. Try the pages on a phone.
