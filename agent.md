@@ -369,3 +369,24 @@ Every AI agent working on this repository must log each task here, including inv
 - **Work done** — Separated shared LanguageBook artwork. Prepared desktop redesign and related handoffs only, keeping the original mobile layout on main and the mobile redesign local.
 - **Verification** — Staged frontend passed Node 22 build with Vite warnings, two SEO tests, and Chrome checks from 320 to 1440px with mock room and account APIs. Three runtime audits passed earlier this session. No live accounts or unrelated app suites.
 - **Resume here** — Verify remote main after pushing.
+
+### 2026-12-27 13:15 UTC — Codex — Desktop space and book movement
+- **Status** — Complete
+- **Picked up from** — main b8a002d with local mobile draft, handoffs and ad exports. User requested less empty space and animation on language changes.
+- **Work done** — Widened desktop content, tightened gaps, added more recent rooms and animated keyed language books with reduced motion support. Saved a screenshot and short video outside Git.
+- **Verification** — Node 22 build with Vite warnings, two SEO checks, diff check and mocked Chrome at 768–1920px passed. Measured horizontal motion, reverse, wrap and reduced motion. Video decoded. Three runtime audits passed earlier with unchanged dependencies. No live accounts or unrelated app suites.
+- **Resume here** — Local only. Keep prior mobile draft separate from desktop changes.
+
+### 2026-12-27 13:19 UTC — Codex — Desktop My Rooms
+- **Status** — Complete
+- **Picked up from** — main b8a002d with desktop spacing and motion, mobile draft, handoffs and ad exports local. User requested matching My Rooms.
+- **Work done** — Shared desktop layout, theme, navigation and room cards with Dashboard. Added responsive My Rooms grid, search, language filter, sorting, retry and previews. Kept existing mobile view.
+- **Verification** — Node 22 production build passed with Vite warnings. Chrome with mocked APIs verified 320–1920px after resize settled, filtering, sorting, rename, invite, cancelled delete, open, theme persistence and dashboard book shift. Earlier clean runtime audits apply to unchanged dependencies. Live accounts and unchanged app suites skipped.
+- **Resume here** — Local only. Include desktop dashboard changes and shared layout together when publishing.
+
+### 2026-12-27 13:25 UTC — Codex — Push Dashboard and My Rooms
+- **Status** — Complete
+- **Picked up from** — main b8a002d matches origin. Both desktop changes, mobile draft, ad exports and handoffs local. User requested both desktop pages pushed.
+- **Work done** — Prepared the six desktop and My Rooms files and associated handoffs. Excluded local mobile Dashboard and ad exports.
+- **Verification** — Built the staged snapshot with Node 22 and existing Vite warnings. Both SEO tests, three runtime audits and Chrome checks on the production build passed. Mocked accounts and rooms tested at 320–1920px including book movement, navigation, filters, sorting and room actions. No live accounts or unrelated app suites.
+- **Resume here** — Verify remote main after push.

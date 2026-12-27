@@ -1,4 +1,6 @@
 import RoomInvitations from '../components/RoomInvitations'
+import DesktopRooms from './DesktopRooms'
+import useCompactLayout from '../hooks/useCompactLayout'
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import axios from 'axios'
@@ -22,6 +24,8 @@ const authHeader = () => ({
 export default function MyRooms() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
+  const compact = useCompactLayout()
+  const [failed, setFailed] = useState(false)
 
   usePageMeta({
     title: 'My Workspaces',
@@ -46,9 +50,11 @@ export default function MyRooms() {
   const fetchRooms = async () => {
     try {
       setLoading(true)
+      setFailed(false)
       const res = await axios.get(`${API}/rooms/list`, authHeader())
       setRooms(res.data.rooms || [])
     } catch (err) {
+      setFailed(true)
       console.error(err)
     } finally {
       setLoading(false)
@@ -112,7 +118,12 @@ export default function MyRooms() {
   }, [])
 
   return (
-    <div className="min-h-screen bg-[#0f0f13] flex flex-col relative overflow-hidden font-sans">
+    <div className={compact ? 'min-h-screen bg-[#0f0f13] flex flex-col relative overflow-hidden font-sans' : undefined}>
+      {!compact ? (
+        <DesktopRooms user={user} logout={logout} rooms={rooms} loading={loading}
+          failed={failed} retry={fetchRooms} enter={enterRoom} rename={openRenameModal}
+          invite={setShareModal} remove={handleDeleteRoom} />
+      ) : <>
       <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-purple-600/20 blur-[120px] rounded-full pointer-events-none" />
       <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-blue-600/10 blur-[120px] rounded-full pointer-events-none" />
       
@@ -291,6 +302,7 @@ export default function MyRooms() {
         </div>
       </div>
 
+      </>}
       {shareModal && <RoomInvitations key={shareModal.id} room={shareModal}
         onClose={() => setShareModal(null)} onEnter={enterRoom}
         onReplace={updated => {
