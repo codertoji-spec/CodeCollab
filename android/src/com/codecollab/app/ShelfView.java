@@ -57,6 +57,9 @@ final class ShelfView extends View implements SensorEventListener {
     private long tidying;
     private float[][] mess;
 
+    /** Whether the phone is held tilted, and whether that tilt has had its tick. */
+    private boolean leaning, felt;
+
     private final SensorManager sensors;
     private final Sensor gravity, shake;
 
@@ -148,14 +151,19 @@ final class ShelfView extends View implements SensorEventListener {
         owed += Math.min(50, now - last) / 1000f;
         last = now;
         for (; owed >= Physics.STEP; owed -= Physics.STEP) physics.step();
-        if (physics.knock() > 230 && stirred && now - lastTick > 70) {
-            lastTick = now;
-            Feel.tick(this);
-        }
+        if (feels(physics.knock(), now)) Feel.tick(this);
         if (physics.untidy()) tidy();
         if (!physics.asleep()) return true;
         stirred = false;
         return false;
+    }
+
+    /** Whether a knock can be felt. A tilt gets one tick, then stays quiet until the phone is held straight again. */
+    boolean feels(float knock, long now) {
+        if (knock <= 230 || !stirred || now - lastTick <= 70 || leaning && felt) return false;
+        lastTick = now;
+        felt = leaning;
+        return true;
     }
 
     /** Books that lie around are put back in order once the phone is held straight and nobody touches them. */
@@ -228,7 +236,9 @@ final class ShelfView extends View implements SensorEventListener {
         float angle = -(float) Math.asin(Math.max(-1, Math.min(1, pull / SensorManager.GRAVITY_EARTH)));
         boolean slept = physics.asleep();
         physics.tilt(angle);
-        if (!physics.level()) stirred = true;
+        if (!physics.level()) stirred = leaning = true;
+        // Well inside level, so a hand trembling at the edge doesn't tick again.
+        else if (physics.straight()) leaning = felt = false;
         if (slept && !physics.asleep()) invalidate();
     }
 

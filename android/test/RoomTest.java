@@ -80,11 +80,16 @@ public class RoomTest {
             try { m.invoke(h); } catch (java.lang.reflect.InvocationTargetException x) { ok(String.valueOf(x.getCause().getMessage()).contains("Adding window failed"), n + " gets as far as its window " + x.getCause().getMessage()); }
             View v = h.held; if (v.getParent() != null) ((ViewGroup) v.getParent()).removeView(v); h.setContentView(v); draw(h, "x", 700); pump(900); draw(h, "room-" + n, 700);
         }
+        for (boolean dark : new boolean[]{true, false}) { h = room(dark, 1, true); CodeEditor w = editor(h); SideSlider bar = (SideSlider) get(h, "slider"); bar.follow(); ok(bar.getVisibility() == View.GONE, "no slider when every line fits");
+            w.setSelection(0); w.type("const report = { city: \"Pune\", temperature: 31, humidity: 64, summary: \"warm and a little cloudy\" };\n"); w.setSelection(0); w.scrollTo(0, 0); draw(h, "x"); bar.follow(); draw(h, "x"); bar.follow(); ok(bar.getVisibility() == View.VISIBLE && bar.getMax() > 0, "a long line brings the slider " + bar.getMax()); draw(h, "slider-start" + dark);
+            drag(bar, false, bar.getWidth()); ok(w.getScrollX() == bar.getMax() && w.getScrollY() == 0, "sliding right shows the end of the line " + w.getScrollX()); draw(h, "slider-end" + dark); drag(bar, true, 0); ok(w.getScrollX() == 0, "and sliding left goes back"); w.scrollTo(120, 0); bar.follow(); ok(bar.getProgress() == 120, "the slider follows a swipe on the code"); }
         h = room(false, 1, true); editor(h).requestFocus(); h.onCursor("s-ravi", "ravi", new JSONObject("{\"lineNumber\":4,\"column\":12}"), null); h.onOutput(output("Hello, friend 0!\n", "", 0)); pump(500); draw(h, "x"); pump(300); draw(h, "room-light");
         ((View) get(h, "chatButton")).performClick(); pump(400); h.onChat(message("ravi", "Hi!"), false); h.onChat(message("ann", "Hello"), true); pump(500); draw(h, "room-chat-light");
         h = room(true, 1.5f, true); draw(h, "room-bigtext");
         h = room(true, 1, false); draw(h, "room-view"); ok(find(h, "View only") != null && ((View) get(h, "run")).getVisibility() == View.GONE && ((View) ((List<View>) get(h, "undos")).get(0)).getVisibility() == View.GONE, "viewers can't edit or run"); CodeEditor v = editor(h); v.type("x"); ok(v.getText().toString().equals(CODE), "and can't type");
     }
+
+    static void drag(View v, boolean left, float to) { float from = left ? v.getWidth() - 1 : 1; for (int k = 0; k <= 10; k++) { MotionEvent m = MotionEvent.obtain(0, k * 16, k == 0 ? 0 : k == 10 ? 1 : 2, from + (to - from) * Math.min(k, 9) / 9, v.getHeight() / 2f, 0); v.dispatchTouchEvent(m); m.recycle(); } }
 
     static void drag(View v, float a, float b) { for (int k = 0; k <= 10; k++) { MotionEvent m = MotionEvent.obtain(0, k * 16, k == 0 ? 0 : k == 10 ? 1 : 2, 500, a + (b - a) * Math.min(k, 9) / 9, 0); v.dispatchTouchEvent(m); m.recycle(); } }
 }

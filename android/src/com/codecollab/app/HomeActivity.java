@@ -21,6 +21,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.PopupMenu;
@@ -74,6 +75,10 @@ public class HomeActivity extends RoomList {
         Ui.asButton(avatar);
         Feel.whilePressed(avatar, 0.88f, 0, 0);
         avatar.setOnClickListener(v -> showAccount());
+        ImageButton theme = look.icon(R.drawable.ic_theme, isLight() ? "Switch to dark theme" : "Switch to light theme", this::switchTheme);
+        LinearLayout.LayoutParams beside = new LinearLayout.LayoutParams(look.dp(48), look.dp(48));
+        beside.setMarginEnd(look.dp(4));
+        bar.addView(theme, beside);
         bar.addView(avatar, new LinearLayout.LayoutParams(look.dp(48), look.dp(48)));
         top.addView(bar);
         addRooms(page);

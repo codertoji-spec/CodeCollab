@@ -488,3 +488,45 @@ Every AI agent working on this repository must log each task here, including inv
 - **Work done** — Turned off Monaco's minimap in `Room.jsx` at every screen size. It was already off on phones.
 - **Verification** — Node 22 build with existing Vite warnings, two SEO tests and three runtime audits passed. Checked a room at 1440px with a fake server. Unrelated suites skipped.
 - **Resume here** — None after confirming the live site updated.
+
+### 2026-12-27 15:04 UTC — Claude — Blue Join button in the Android app
+- **Status** — Complete
+- **Picked up from** — Clean main at f722012. The user asked for the dashboard's Join button to be blue.
+- **Work done** — Tried a blue button as a local 2.15 build, then removed it because the user chose to keep 2.14 as the latest version. No app code changed.
+- **Verification** — App files match f722012 again, and 2.14 is still the latest release.
+- **Resume here** — None. This log entry is not committed.
+
+### 2026-12-28 10:25 UTC — Claude — Light theme switch in the Android app
+- **Status** — Complete
+- **Picked up from** — main at f722012 with the uncommitted 15:04 entry. The user asked for a new light theme and a button that switches between it and the current theme.
+- **Work done** — Added a white and blue theme in `res/values-mcc999`, selected through an unused mobile country code (`Screen.LIGHT_MCC`), and a button beside the account on the dashboard that switches between it and the phone's own light or dark look. The choice survives sign out. Built `CodeCollab.apk` 2.15 (17) with the release key. Not committed, pushed or released.
+- **Verification** — `test/run.sh` passed, including new checks for the button in phone light and dark modes, and the white dashboard picture was viewed. The test harness supplies its own resources, so the real theme switch on an installed app is untested.
+- **Resume here** — Install `android/CodeCollab.apk` on a phone and try the button. Push and release only if the user asks.
+
+### 2026-12-28 10:35 UTC — Claude — Cream instead of white for the light theme
+- **Status** — Complete
+- **Picked up from** — The uncommitted light theme entry above. The user asked for the light theme in cream, not white.
+- **Work done** — Removed `res/values-mcc999` and the country code method. The button now switches between the existing cream theme and the dark theme by overriding night mode. Rebuilt `CodeCollab.apk` 2.15 (17). Not committed, pushed or released.
+- **Verification** — `test/run.sh` results are reported to the user. The theme switch on an installed app is untested.
+- **Resume here** — Try the button on a phone.
+
+### 2026-12-28 10:45 UTC — Claude — Sideways slider in the Android code room
+- **Status** — Complete
+- **Picked up from** — The uncommitted theme entries above. The user asked for a slider in the editor to move long lines left and right.
+- **Work done** — Added `SideSlider.java`, a themed bar under the code that appears only when a line is wider than the screen. Rebuilt `CodeCollab.apk` 2.15 (17). Not committed, pushed or released.
+- **Verification** — `test/run.sh` results are reported to the user. Not tried on an installed app.
+- **Resume here** — Try it on a phone.
+
+### 2026-12-28 13:40 UTC — Claude — One tick per tilt on the Android bookshelf
+- **Status** — Complete
+- **Picked up from** — The uncommitted theme and slider entries above. The user reported repeated vibration while the phone stays tilted.
+- **Work done** — `ShelfView.feels` allows one tick per tilt and re-arms when the phone is held straight. Knocks with the phone straight and the tick on picking up a book are unchanged. Rebuilt `CodeCollab.apk` 2.15 (17). Not committed, pushed or released.
+- **Verification** — `test/run.sh` results are reported to the user. Vibration on a real phone is untested.
+- **Resume here** — Tilt a phone on the dashboard and hold it.
+
+### 2026-12-28 13:45 UTC — Claude — Push the Android changes
+- **Status** — Complete
+- **Picked up from** — The uncommitted entries above. The user asked to push. Main had moved to 5e3b722 with website changes only.
+- **Work done** — Added the light theme button, sideways slider and one tick per tilt on top of 5e3b722. No release was published.
+- **Verification** — The app checks passed before the merge. The new main commits do not touch `android/`.
+- **Resume here** — Publish `android-v2.15` only if the user asks.

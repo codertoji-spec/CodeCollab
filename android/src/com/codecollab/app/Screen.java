@@ -4,8 +4,10 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.Configuration;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.ContextThemeWrapper;
@@ -31,6 +33,34 @@ abstract class Screen extends Activity {
     interface Done<T> { void run(T value) throws JSONException; }
 
     final Handler main = new Handler(Looper.getMainLooper());
+
+    @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(base);
+        Configuration change = new Configuration();
+        // Zero leaves the phone's text size alone.
+        change.fontScale = 0;
+        Configuration now = base.getResources().getConfiguration();
+        String theme = base.getSharedPreferences("session", MODE_PRIVATE).getString("theme", null);
+        // Until the theme button is used, the app follows the phone.
+        if (theme != null) change.uiMode = now.uiMode & ~Configuration.UI_MODE_NIGHT_MASK
+                | (theme.equals("light") ? Configuration.UI_MODE_NIGHT_NO : Configuration.UI_MODE_NIGHT_YES);
+        hold(change, now);
+        applyOverrideConfiguration(change);
+    }
+
+    /** Lets a screen keep more of the phone's settings as they were when it opened. */
+    void hold(Configuration change, Configuration now) {}
+
+    boolean isLight() {
+        return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) != Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    /** Switches between the cream light theme and the dark one. */
+    void switchTheme() {
+        prefs().edit().putString("theme", isLight() ? "dark" : "light").apply();
+        recreate();
+    }
 
     SharedPreferences prefs() { return getSharedPreferences("session", MODE_PRIVATE); }
     String token() { return prefs().getString("token", null); }

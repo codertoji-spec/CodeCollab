@@ -6,7 +6,6 @@ import android.animation.ObjectAnimator;
 import android.animation.ValueAnimator;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
-import android.content.Context;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
@@ -61,6 +60,7 @@ public class RoomActivity extends Screen implements RoomSession.Listener, ChatPa
     private RoomSession session;
     private String roomId, name;
     private CodeEditor editor;
+    private SideSlider slider;
     private ChatPanel chat;
     private Look look;
     private FrameLayout root, cover;
@@ -90,12 +90,8 @@ public class RoomActivity extends Screen implements RoomSession.Listener, ChatPa
      * It keeps the look it started with until it's opened again.
      */
     @Override
-    protected void attachBaseContext(Context base) {
-        super.attachBaseContext(base);
-        Configuration keep = new Configuration();
-        keep.fontScale = 0;
-        keep.uiMode = base.getResources().getConfiguration().uiMode;
-        applyOverrideConfiguration(keep);
+    void hold(Configuration change, Configuration now) {
+        if (change.uiMode == 0) change.uiMode = now.uiMode;
     }
 
     @Override
@@ -174,6 +170,7 @@ public class RoomActivity extends Screen implements RoomSession.Listener, ChatPa
         middle.addView(editor);
         middle.addView(loading = buildLoading(), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         page.addView(middle, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        page.addView(slider = new SideSlider(look, editor), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)));
         page.addView(consolePanel = buildConsole());
         page.addView(keys = buildKeys());
         page.addView(bar = buildBar());

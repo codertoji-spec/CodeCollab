@@ -62,6 +62,8 @@ public final class CodeEditor extends EditText {
     private String language = "javascript", replaced = "";
     private boolean ready, applying, traveling, readOnly = true, holdScroll;
     private int gutterDigits;
+    /** Width of the longest line, or -1 until it has been measured again. */
+    private float widest = -1;
 
     public CodeEditor(Context context) {
         super(context);
@@ -118,6 +120,7 @@ public final class CodeEditor extends EditText {
                 float size = Math.max(9, Math.min(28, getTextSize() / scale * d.getScaleFactor()));
                 setTextSize(size);
                 gutterDigits = 0;
+                widest = -1;
                 updateGutter();
                 return true;
             }
@@ -175,6 +178,7 @@ public final class CodeEditor extends EditText {
         removed = removed.substring(head, removed.length() - tail);
         inserted = inserted.substring(head, inserted.length() - tail);
         if (removed.isEmpty() && inserted.isEmpty()) return;
+        widest = -1;
 
         for (Peer peer : peers.values()) {
             peer.at = shift(peer.at, at, removed.length(), inserted.length());
@@ -497,6 +501,22 @@ public final class CodeEditor extends EditText {
         int last = layout.getLineForVertical(getScrollY() + getHeight());
         for (int i = layout.getLineForVertical(getScrollY()); i <= last; i++) widest = Math.max(widest, layout.getLineRight(i));
         return Math.max(0, (int) widest + getCompoundPaddingLeft() + getCompoundPaddingRight() - getWidth());
+    }
+
+    /** How far the longest line in the file reaches past the right edge. */
+    int sideways() {
+        Layout layout = getLayout();
+        if (layout == null) return 0;
+        if (widest < 0) {
+            widest = 0;
+            for (int i = 0; i < layout.getLineCount(); i++) widest = Math.max(widest, layout.getLineRight(i));
+        }
+        return Math.max(0, (int) widest + getCompoundPaddingLeft() + getCompoundPaddingRight() - getWidth());
+    }
+
+    void slideTo(int x) {
+        scroller.forceFinished(true);
+        scrollTo(x, getScrollY());
     }
 
     private void flingStep() {

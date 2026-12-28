@@ -102,6 +102,8 @@ final class Physics {
 
     boolean level() { return Math.abs(pullX) < GRAVITY * 0.16f; }
 
+    boolean straight() { return Math.abs(pullX) < GRAVITY * 0.08f; }
+
     void jolt(float x, float z) {
         joltX += x;
         joltZ += z;
