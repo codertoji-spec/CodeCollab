@@ -530,3 +530,10 @@ Every AI agent working on this repository must log each task here, including inv
 - **Work done** — Added the light theme button, sideways slider and one tick per tilt on top of 5e3b722. No release was published.
 - **Verification** — The app checks passed before the merge. The new main commits do not touch `android/`.
 - **Resume here** — Publish `android-v2.15` only if the user asks.
+
+### 2026-12-28 15:36 UTC — Claude — Sync local main with GitHub
+- **Status** — Complete
+- **Picked up from** — Clean main at f39dd97, two commits behind origin/main at 2e0af53. The user asked to pull everything and make both sides equal.
+- **Work done** — Fast-forwarded main to 2e0af53. Added only this note.
+- **Verification** — Compared commit IDs after syncing. Application checks skipped because no code was changed here.
+- **Resume here** — None.
