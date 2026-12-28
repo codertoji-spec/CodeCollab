@@ -537,3 +537,25 @@ Every AI agent working on this repository must log each task here, including inv
 - **Work done** — Fast-forwarded main to 2e0af53. Added only this note.
 - **Verification** — Compared commit IDs after syncing. Application checks skipped because no code was changed here.
 - **Resume here** — None.
+
+### 2026-12-28 15:42 UTC — Antigravity — Review Google search visibility for CodeCollab
+- **Status** — Complete
+- **Picked up from** — Clean main at 91c493f matching origin/main. User wants the site to appear on Google when searching "Codecollab".
+- **Work done** — Review-only check of `frontend/index.html`, `frontend/public/robots.txt`, `frontend/public/sitemap.xml`, `frontend/vercel.json`, `frontend/server/pages.mjs`, `frontend/server/render.jsx`, `frontend/src/utils/pageHead.js`, `frontend/src/pages/Landing.jsx`, and web search results for `site:code-collab-woad.vercel.app` and `Codecollab`. Found strong SSR/metadata/robots/sitemap foundation already in place, with thin homepage copy, minimal JSON-LD, missing `<lastmod>` on `/how-it-works`, SVG-only `og:image`, and heavy brand-name collision on a `vercel.app` subdomain.
+- **Verification** — Ran `node --test frontend/server/seo.test.cjs` (2/2 passed). No application code changed; build, backend, persistence, isolation, Android, and ad suites skipped.
+- **Resume here** — Await user choice on whether to enrich homepage copy, JSON-LD, sitemap dates, and PNG OG image, alongside off-site steps (custom domain, Search Console submission, backlinks).
+
+### 2026-12-28 15:45 UTC — Antigravity — Rate the CodeCollab project
+- **Status** — Complete
+- **Picked up from** — main at 91c493f with the prior local SEO review entry. User asked to rate the project.
+- **Work done** — Reviewed `backend/package.json`, `frontend/package.json`, `.github/workflows/`, recent git history, `agent.md`, and `README.md` alongside the SEO review findings.
+- **Verification** — Review-only; no code changed or additional suites run.
+- **Resume here** — None.
+
+
+### 2026-12-28 15:47 UTC — Antigravity — Sync README and trim unused frontend bloat
+- **Status** — Complete
+- **Picked up from** — main at 91c493f with the two local review entries. User asked to do items 1 and 2 from the rating: sync `README.md` and trim frontend bundle bloat / check advisories.
+- **Work done** — Updated `README.md` from `60+` to `37` languages matching `frontend/src/utils/languages.js` and `backend/src/services/executionService.js`, corrected the FAQ runner description (`cpp-web-runner/` + `isolated-web-runner/` staging + optional JDoodle failover), and updated the performance note to match `vendor-ogl`. Removed 5 unreferenced component pairs (`LiquidEther`, `GradientWaves`, `SpecularButton`, `Carousel`, `ParticleText` JSX+CSS; 2,785 lines deleted), removed unused `three` and `@gsap/react` from `frontend/package.json` and `frontend/package-lock.json` (offline), and renamed the Vite chunk from `vendor-three` to `vendor-ogl` in `frontend/vite.config.js`. Kept `ogl`, `gsap`, and `motion` because they are still used by `SetupUsername.jsx`, `RoomTitle.jsx`, and `NotFound.jsx`.
+- **Verification** — `npm --prefix frontend run build` passed (`vendor-ogl` 49.41 kB / 14.08 kB gzip; `index` 368.40 kB / 127.48 kB gzip; expected `vendor-monaco` chunk warning). `node --test frontend/server/seo.test.cjs` passed (2/2). Online `npm audit` could not run inside the offline sandbox (`ENOTFOUND registry.npmjs.org`). Backend, persistence, isolation, Android, and ad suites skipped because only README and frontend changed.
+- **Resume here** — Run `npm audit --prefix frontend --audit-level=high` (and runtime audits) with network access if you want to inspect and fix dependency advisories. Commit/push only when ready.

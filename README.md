@@ -6,8 +6,8 @@
 
 <p>
   <b>Real-time collaborative code editor &amp; cloud compiler — in the browser and on Android.</b><br />
-  Edit simultaneously with live multi-cursors, chat, inspect version snapshots, and run 60+ languages<br />
-  powered by Yjs CRDTs, Monaco Editor, Socket.io, PostgreSQL, and multi-account execution failover.
+  Edit simultaneously with live multi-cursors, chat, inspect version snapshots, and run 37 languages<br />
+  powered by Yjs CRDTs, Monaco Editor, Socket.io, PostgreSQL, and a self-hosted Web Runner with optional JDoodle failover.
 </p>
 
 <p>
@@ -50,8 +50,8 @@
       Edits sync as binary <code>Uint8Array</code> Yjs frames over Socket.io, checkpointed to PostgreSQL during continuous typing and flushed on shutdown.
     </td>
     <td width="25%" valign="top">
-      <h3>🚀 60+ Languages</h3>
-      Run code across Popular, Scripting, Functional, Systems, and SQL targets with automated 8-account JDoodle failover.
+      <h3>🚀 37 Languages</h3>
+      Run code across Popular, Scripting, Functional, Systems, JVM, Academic, and SQL targets on the self-hosted Web Runner (with live input and Stop) or optional JDoodle failover.
     </td>
     <td width="25%" valign="top">
       <h3>🔐 Role-Based Rooms</h3>
@@ -99,7 +99,7 @@
     </td>
     <td width="33%" valign="top">
       <h4>⚡ Performance &amp; Accessibility</h4>
-      Rollup <code>manualChunks</code> split Monaco, Three.js/OGL, Yjs, Socket.io, React, and PQC (<code>vendor-pqc</code>: 23.27 kB gzip)—keeping the main bundle at <b>~471 kB</b> (~158 kB gzip)—alongside <code>usePageMeta</code> SEO, <code>:focus-visible</code> rings, and reduced-motion support.
+      Rollup <code>manualChunks</code> split Monaco, OGL, Yjs, Socket.io, React, and PQC (<code>vendor-pqc</code>), alongside <code>usePageMeta</code> SEO, <code>:focus-visible</code> rings, and reduced-motion support.
     </td>
   </tr>
 </table>
@@ -138,18 +138,18 @@ To update, install the newer APK over the old one. All versions are on the [Rele
 
 <a id="supported-languages"></a>
 
-## Supported Languages (60+)
+## Supported Languages (37)
 
 Languages are grouped by category inside the room editor selector and mapped in [`backend/src/services/executionService.js`](backend/src/services/executionService.js) and [`frontend/src/utils/languages.js`](frontend/src/utils/languages.js):
 
 | Category | Languages |
 |----------|-----------|
-| **Popular** | JavaScript, Python 3, Java, C++, C, TypeScript, C#, Go, Rust, Kotlin, Swift, Ruby, PHP, Dart |
-| **Scripting** | Bash, Perl, Lua, R, CoffeeScript, Tcl, Octave |
-| **Functional** | Haskell, Scala, Elixir, Erlang, Clojure, F#, OCaml, Racket, Scheme, Lisp, SML |
-| **Systems** | Assembly (NASM), Objective-C, D, Nim, Zig, Ada, Fortran, Pascal, COBOL |
-| **JVM & .NET** | Groovy, VB.NET |
-| **Academic & Esoteric** | Prolog, Julia, Crystal, Smalltalk, Factor, Icon, Pike, LOLCODE, Brainfuck, SpiderMonkey |
+| **Popular** | JavaScript, Python 3, Java, C++, C, TypeScript, C#, Go, Rust, Ruby, PHP |
+| **Scripting** | Bash, Perl, Lua, R, CoffeeScript, Tcl |
+| **Functional** | Haskell, Elixir, Erlang, Clojure, OCaml, Racket, Scheme, Lisp |
+| **Systems** | Assembly (NASM), Objective-C, D, Nim, Ada, Fortran, Pascal, COBOL |
+| **JVM & .NET** | Groovy |
+| **Academic** | Prolog, Brainfuck |
 | **Database** | SQL |
 
 ---
@@ -460,7 +460,7 @@ New rooms have a six-character editor code and a seven-character viewer code beg
 <details>
 <summary><strong>Why is there a <code>backend/sandbox/</code> directory?</strong></summary>
 
-[`backend/sandbox/`](backend/sandbox/README.md) contains language-specific Dockerfiles (`Python`, `Node`, `C++`, `Java`, `Go`, `Rust`) prepared as a future self-hosted, resource-capped execution engine. It is not wired into the live request path yet—all execution currently goes through JDoodle.
+[`backend/sandbox/`](backend/sandbox/README.md) contains early language-specific Dockerfiles (`Python`, `Node`, `C++`, `Java`, `Go`, `Rust`) that are not wired into the live request path. Live code execution uses the 37-language Web Runner (`cpp-web-runner/` in production, with `isolated-web-runner/` as the rootless Podman staging replacement) and optional JDoodle failover.
 
 </details>
 
