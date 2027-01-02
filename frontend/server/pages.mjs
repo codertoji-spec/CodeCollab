@@ -42,7 +42,8 @@ export default function serverPages() {
       await mkdir(folder, { recursive: true })
       await build({
         configFile: false, plugins: [react()], publicDir: false,
-        ssr: { noExternal: ['ogl', 'react-icons'] },
+        // React Router's file format depends on Node settings that differ on Vercel, so bundle it.
+        ssr: { noExternal: ['ogl', 'react-icons', 'react-router-dom', 'react-router'] },
         build: { ssr: 'server/render.jsx', outDir: folder, emptyOutDir: true,
           rollupOptions: { output: { format: 'cjs', entryFileNames: 'render.cjs' } } },
       })
