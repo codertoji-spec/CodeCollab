@@ -1,7 +1,7 @@
 import React from 'react'
 import { renderToStaticMarkup, renderToString } from 'react-dom/server'
 import { pageHead } from '../src/utils/pageHead'
-import { StaticRouter } from 'react-router-dom/server.js'
+import { StaticRouter } from 'react-router-dom'
 import App from '../src/App'
 
 export function renderPage(template, pathname) {
